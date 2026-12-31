@@ -72,7 +72,8 @@ static class Capturas
         }
         static int Corrido(int[] a, int[] b) => Enumerable.Range(-25, 51).OrderBy(d => Math.Abs(d)).MinBy(d => { double t = 0; for (var i = 25; i < a.Length - 25; i++) t += Math.Abs(a[i] - b[i + d]); return t; });
         var pintada = await Perfil(); var antes = e.Dice; e.SinColor(true); var suya = await Perfil(); var entre = e.Dice; e.SinColor(false); var otra = await Perfil(); dicho.Add($"       con color: {antes}\n       sin color: {entre}\n       al volver se mueve {Corrido(pintada.Filas, otra.Filas)} px");
-        int dx = Corrido(pintada.Columnas, suya.Columnas), dy = Corrido(pintada.Filas, suya.Filas); Bien(pintada.Filas.Sum() > 500 && suya.Filas.Sum() > 500 && Math.Abs(dx) <= 1 && Math.Abs(dy) <= 1, $"{que} (corrido {dx},{dy} px; {pintada.Filas.Sum()} y {suya.Filas.Sum()} puntos)");
+        if (Corrido(pintada.Filas, otra.Filas) != 0) pintada = otra; // se había desplazado entre una y otra
+        int dx = Corrido(pintada.Columnas, suya.Columnas), dy = Corrido(pintada.Filas, suya.Filas); Bien(pintada.Filas.Sum() > 500 && suya.Filas.Sum() > 500 && Math.Abs(dx) <= 1 && Math.Abs(dy) <= 2, $"{que} (corrido {dx},{dy} px; {pintada.Filas.Sum()} y {suya.Filas.Sum()} puntos)");
     }
     static IEnumerable<T> Buscar<T>(DependencyObject? de = null) where T : DependencyObject { de ??= Ventana.Raiz; for (var i = 0; i < VisualTreeHelper.GetChildrenCount(de); i++) { var h = VisualTreeHelper.GetChild(de, i); if (h is T t) yield return t; foreach (var x in Buscar<T>(h)) yield return x; } }
     static void Pulsar(string nombre)

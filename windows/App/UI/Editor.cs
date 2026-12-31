@@ -16,7 +16,7 @@ namespace IceGloo;
 public sealed partial class Editor : Grid
 {
     readonly TextBox caja; readonly TextBlock pintado, numeros; readonly TranslateTransform mover = new(), moverNumeros = new(); readonly Action<string> alCambiar;
-    string nombre = "", actual = ""; List<int> inicios = [0]; List<Tramo> tramos = []; bool colores, medir; int primera, ultima; ScrollViewer? rollo;
+    string nombre = "", actual = ""; List<int> inicios = [0]; List<Tramo> tramos = []; bool colores, medir; double baja; int primera, ultima; ScrollViewer? rollo;
 
     public Editor(Action<string> alCambiar)
     {
@@ -65,7 +65,7 @@ public sealed partial class Editor : Grid
         double dy = rollo?.VerticalOffset ?? 0, alto = Math.Max(200, caja.ActualHeight);
         if (medir || primera > 0 && Sitio(primera).Y > dy || ultima < inicios.Count - 1 && Sitio(ultima).Y < dy + alto) { medir = false; Escribir(Math.Max(0, LineaEn(dy) - DeMas), Math.Min(inicios.Count - 1, LineaEn(dy + alto) + DeMas)); }
         // Sitio() cuenta desde el texto del TextBox, que está más adentro por el margen y se mueve al desplazarse.
-        var r = Sitio(primera); var origen = rollo?.Content is UIElement hoja ? hoja.TransformToVisual(caja).TransformPoint(default) : new(caja.Padding.Left, caja.Padding.Top); double x = origen.X + r.X, y = origen.Y + r.Y - Sitio(0).Y;
+        var r = Sitio(primera); var origen = rollo?.Content is UIElement hoja ? hoja.TransformToVisual(caja).TransformPoint(default) : new(caja.Padding.Left, caja.Padding.Top); double x = origen.X + r.X, y = origen.Y + r.Y - baja;
         if (Math.Abs(mover.X - x) > .01) mover.X = x; if (Math.Abs(mover.Y - y) > .01) mover.Y = moverNumeros.Y = y;
     }
     void Escribir(int desde, int hasta)
@@ -80,6 +80,7 @@ public sealed partial class Editor : Grid
         // Con emojis hay líneas más altas que otras: ahí se deja el alto natural.
         var fin = hasta > desde && inicios[hasta] >= actual.Length ? hasta - 1 : hasta; var linea = fin > desde && !actual.AsSpan(a, b - a).ContainsAnyInRange('\uD800', '\uDFFF') ? (Sitio(fin).Y - Sitio(desde).Y) / (fin - desde) : 0;
         foreach (var t in new[] { pintado, numeros }) { t.LineStackingStrategy = linea > 8 ? LineStackingStrategy.BlockLineHeight : LineStackingStrategy.MaxHeight; t.LineHeight = linea > 8 ? linea : 0; }
+        baja = numeros.ContentStart.GetCharacterRect(LogicalDirection.Forward) is { Height: > 0 } letra ? letra.Y : 0; // lo que el alto fijo baja la letra
     }
 #if MUESTRA
     public string Dice { get { var o = ((UIElement)rollo!.Content).TransformToVisual(caja).TransformPoint(default); var p = pintado.ContentStart.GetCharacterRect(LogicalDirection.Forward); return $"origen {o.X:0.00},{o.Y:0.00} rollo {rollo.VerticalOffset:0.00} de {rollo.ExtentHeight:0.00}; línea 0 {Sitio(0)}; línea 1 {Sitio(Math.Min(1, inicios.Count - 1))}; primera {primera} {Sitio(primera)}; alto {pintado.LineHeight:0.000}; letra {p}; mover {mover.X:0.00},{mover.Y:0.00}"; } }
