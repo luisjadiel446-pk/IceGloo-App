@@ -88,8 +88,9 @@ fun TermuxPantalla(t: Termux) {
 
 private data class Novedad(val version: String, val fecha: String, val cambios: List<String>)
 private val NOVEDADES = listOf(
-    Novedad("3.0 beta", "31 dic 2026", listOf("App de Android nueva, escrita en Kotlin: ya no es la web por dentro.", "Diseño v2.5 en todas las secciones, con tema claro.", "Roles en los grupos: administrador, editor y lector.", "Los APK se revisan antes de salir en la Store.", "Verificación en dos pasos y sesiones activas.", "Consultas de terminal sin preguntar (apagado por defecto).")),
+    Novedad("3.0 beta", "31 dic 2026", listOf("App de Android nueva, escrita en Kotlin: ya no es la web por dentro.", "Diseño v2.5 en todas las secciones, con tema claro.", "Roles en los grupos: administrador, editor y lector.", "Crea programas de Windows desde Studio (cupo compartido: 1 de Windows o 2 APK cada 3 días).", "Los APK y programas se revisan antes de salir en la Store.", "Verificación en dos pasos y sesiones activas.", "Consultas de terminal sin preguntar (apagado por defecto).")),
     Novedad("2.0", "31 dic 2026", listOf("Diseño nuevo en toda la aplicación.", "Apps para Windows y Android.", "Pantallas de Inicio, Colaborar, Analíticas e Historial.", "Vista previa en vivo en Studio.", "Aprueba los comandos de tus IA desde la app (icegloo terminal --web).", "Si falla la conexión, Studio reintenta guardar.")),
+    Novedad("1.3", "31 dic 2026", listOf("Crea un programa de Windows (.exe) de tu proyecto desde Studio.", "Cupo compartido cada 3 días: 1 de Windows o 2 APK de Android.")),
     Novedad("1.2", "30 dic 2026", listOf("Crea un APK de tu proyecto desde Studio (2 cada 3 días).")),
     Novedad("1.1", "30 dic 2026", listOf("La terminal ya no aísla por defecto (se activa con --aislar).", "Las IA pueden dejar servidores encendidos y apagarlos, con tu permiso.", "Sin límite de 2 minutos.")),
     Novedad("1.0", "30 dic 2026", listOf("Cuentas de administración protegidas.")),

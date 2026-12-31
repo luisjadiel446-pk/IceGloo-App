@@ -5,7 +5,6 @@ Las apps nativas de IceGloo. Usan la misma cuenta y los mismos datos que la [web
 | Carpeta | Qué contiene |
 | --- | --- |
 | `android/` | App de Android: Kotlin y Jetpack Compose. |
-| `supabase/` | Cambios de la base de datos hechos para las apps. Continúan los del repositorio `icegGoo`. |
 | `docs/` | Diseño aprobado y planes de trabajo. |
 
 Windows (C# y WinUI 3) se añadirá en `windows/`.
@@ -33,9 +32,9 @@ La versión se cambia en `android/app/build.gradle.kts`. GitHub compila cada cam
 
 ## Base de datos
 
-Cada cambio va en una migración nueva de `supabase/migrations/`. `sh supabase/pruebas/probar.sh CARPETA_DE_icegGoo` las prueba en un Postgres local. `supabase/pendiente/` guarda la exigencia de los dos pasos: no se aplica hasta que la web pida el código, porque dejaría fuera a quien la use.
+Las migraciones, sus pruebas y las funciones del servidor están en el repositorio `icegGoo`, carpeta `supabase/`: la web y las apps usan la misma base.
 
-Los APK de la Store esperan el visto bueno en **Administración → Por revisar**. Páginas y juegos salen al momento.
+Los APK y los programas de Windows de la Store esperan el visto bueno en **Administración → Por revisar**. Páginas y juegos salen al momento.
 
 ## Firma
 

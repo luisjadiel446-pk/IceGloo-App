@@ -57,6 +57,8 @@ open class FuenteFalsa : Fuente by nada() {
     override suspend fun comandos() = listOf(ComandoTerminal(1, "p1", "Claude", "npm test", "pendiente", creado = hace(5)), ComandoTerminal(0, "p1", "Claude", "ls -la", "terminado", "aprobado", "index.html\nstyles.css\n", 0, hace(400)))
     override suspend fun decidir(id: Long, si: Boolean): Boolean { hechos += "decidir $id $si"; return true }
     override suspend fun automaticos() = false
+    override suspend fun compilaciones() = listOf(Compilacion("k2", "Laberinto", "listo", hace(4000), "windows"), Compilacion("k1", "Laberinto", "error", hace(9000)))
+    override suspend fun compilar(proyecto: String, titulo: String, icono: ByteArray?, plataforma: String) { hechos += "compilar $proyecto $titulo $plataforma" }
     override suspend fun totales() = Totales(128, 2, 41, 1, 1)
     override suspend fun articulos(soloPendientes: Boolean, busca: String) = listOf(ArticuloAdmin("c", "Marcador de pádel", "Lleva la cuenta desde el móvil.", "apk", "0.9", PUBLICACIONES[2].files, false, "pendiente", "ana_01", hace(4000)))
 }

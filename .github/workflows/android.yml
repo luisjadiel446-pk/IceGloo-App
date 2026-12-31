@@ -40,6 +40,8 @@ jobs:
         run: |
           ./gradlew --no-daemon testDebugUnitTest assembleBeta assembleDebug assembleDebugAndroidTest
           cp app/build/outputs/apk/beta/app-beta.apk "$RUNNER_TEMP/IceGloo-Beta.apk"
+          # Huella pública de la firma: tiene que ser la misma en todas las versiones.
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "$RUNNER_TEMP/IceGloo-Beta.apk" | grep "certificate SHA-256" | tee -a "$GITHUB_STEP_SUMMARY"
           mkdir "$RUNNER_TEMP/pruebas"
           cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk "$RUNNER_TEMP/pruebas"
       - uses: actions/upload-artifact@v4

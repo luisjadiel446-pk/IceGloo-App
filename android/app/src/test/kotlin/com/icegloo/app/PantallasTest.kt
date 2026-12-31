@@ -1,6 +1,7 @@
 package com.icegloo.app
 
 import android.net.Uri
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -86,6 +87,7 @@ class PantallasTest {
     @Test fun storeClaro() = foto("22-store-claro", oscuro = false) { marco(Ruta.STORE) }
     @Test fun storeGrande() = foto("22-store-grande", letra = 1.5f) { marco(Ruta.STORE) }
     @Test fun detalle() = foto("23-detalle") { Tarjeta { androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)) { DetalleStore(PUBLICACIONES[0], null, true, false, null, {}, {}, {}, {}) } } }
+    @Test fun crearApp() = foto("25-crear-app") { LaunchedEffect(Unit) { s.taller.verCompilaciones() }; Tarjeta { androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)) { CrearApp(s.taller) {} } } }
     @Test fun formulario() = foto("24-publicar") { Tarjeta { androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)) { FormularioStore(null, "Laberinto", false, false, null) { _, _ -> } } } }
     @Test @Config(qualifiers = "w360dp-h1000dp-xhdpi") fun analiticas() = foto("25-analiticas") { marco(Ruta.BIBLIOTECA) }
     @Test fun historial() = foto("26-historial") { marco(Ruta.BIBLIOTECA, 1) }

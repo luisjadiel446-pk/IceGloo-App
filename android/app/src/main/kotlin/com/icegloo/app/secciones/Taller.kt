@@ -151,7 +151,7 @@ class Taller(f: Fuente, ambito: CoroutineScope, private val recuerdo: Recuerdo) 
         f.publicar(ficha, icono, anterior, p.id, archivoPrincipal(contenido)!!, contenido.archivos.map { it.key to it.value.encodeToByteArray() })
     }
     fun verCompilaciones(callada: Boolean = false) { ambito.launch { try { compilaciones = f.compilaciones() } catch (e: CancellationException) { throw e } catch (e: Exception) { if (!callada) fallo(explicar(e)) } } }
-    fun compilar(titulo: String, icono: ByteArray?) = hacer("En marcha. Tarda unos minutos; puedes cerrar esta ventana.") { exigirGuardado(); f.compilar(abierto!!.id, titulo.trim(), icono); compilaciones = f.compilaciones() }
+    fun compilar(titulo: String, icono: ByteArray?, plataforma: String) = hacer("En marcha. Tarda unos minutos; puedes cerrar esta ventana.") { exigirGuardado(); f.compilar(abierto!!.id, titulo.trim(), icono, plataforma); compilaciones = f.compilaciones() }
     fun bajarApk(c: Compilacion, abrir: (String) -> Unit) = hacer { abrir(f.descarga(c.id).url) }
     fun publicarApk(c: Compilacion, ficha: Ficha, luego: () -> Unit) = hacer("Enviado. Aparecerá en la Store cuando administración lo apruebe.", luego) {
         val d = f.descarga(c.id); f.publicar(ficha, null, null, null, d.name, listOf(d.name to f.bajar(d.url)))

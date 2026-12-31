@@ -27,7 +27,7 @@ enum class Ruta(val nombre: String, val icono: ImageVector, val detalle: String)
     TERMUX("Termux", Iconos.Termux, "Terminal y permisos de las IA"),
     GRUPOS("Grupos", Iconos.Grupos, "Espacios compartidos y chat"),
     MAS("Más", Iconos.Mas, "Todas las secciones"),
-    STORE("Store", Iconos.Store, "Páginas, juegos y APK"),
+    STORE("Store", Iconos.Store, "Páginas, juegos y programas"),
     CHAT("Chat IA", Iconos.Chat, "Habla con tu equipo de IA"),
     CONECTORES("Conectores", Iconos.Conectores, "Conecta Claude, Gemini y más"),
     COLABORAR("Colaborar", Iconos.Colaborar, "Proyectos Team"),

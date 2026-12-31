@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.icegloo.app.BuildConfig
+import com.icegloo.app.datos.esDescarga
 import com.icegloo.app.datos.Publicacion
 import com.icegloo.app.logica.ES
 import com.icegloo.app.logica.numero
@@ -34,9 +35,9 @@ import com.icegloo.app.secciones.Tienda
 import com.icegloo.app.ui.*
 import kotlinx.coroutines.launch
 
-private val APARTADOS = listOf(null to "Todos", "web" to "Páginas", "juego" to "Juegos", "apk" to "APK", "mias" to "Mías")
-fun tipo(categoria: String) = when (categoria) { "juego" -> "Juego"; "apk" -> "APK"; else -> "Página" }
-private fun iconoTipo(categoria: String) = when (categoria) { "juego" -> Iconos.Juego; "apk" -> Iconos.Paquete; else -> Iconos.Web }
+private val APARTADOS = listOf(null to "Todos", "web" to "Páginas", "juego" to "Juegos", "apk" to "APK", "windows" to "Windows", "mias" to "Mías")
+fun tipo(categoria: String) = when (categoria) { "juego" -> "Juego"; "apk" -> "APK"; "windows" -> "Windows"; else -> "Página" }
+private fun iconoTipo(categoria: String) = when (categoria) { "juego" -> Iconos.Juego; "apk" -> Iconos.Paquete; "windows" -> Iconos.Portatil; else -> Iconos.Web }
 fun notaMedia(p: Publicacion) = if (p.votes == 0L) "Sin votos" else "★ " + String.format(ES, "%.1f", p.rating) + " (${numero(p.votes)})"
 
 @Composable
@@ -55,7 +56,7 @@ fun Store(t: Tienda, ver: (EnVisor) -> Unit) {
     } }
     val filtro = APARTADOS[apartado].first
     val vistas = t.todas.filter { (when (filtro) { null -> true; "mias" -> it.dueno == t.yo; else -> it.category == filtro }) && "${it.title} ${it.description}".contains(busca.trim(), true) }
-    val usar = { p: Publicacion -> if (p.category == "apk") runCatching { abrir.openUri(t.enlaceApk(p)) } else t.abrir(p, ver) }
+    val usar = { p: Publicacion -> if (esDescarga(p.category)) runCatching { abrir.openUri(t.enlaceApk(p)) } else t.abrir(p, ver) }
     Pagina(t, "Store", "Páginas, juegos y apps de la comunidad.") {
         item { Campo(busca, { busca = it }, "Buscar en la Store", pista = "Nombre o descripción", accion = ImeAction.Search) }
         item { Filtros(APARTADOS.map { it.second }, apartado) { apartado = it } }
@@ -70,7 +71,7 @@ fun Store(t: Tienda, ver: (EnVisor) -> Unit) {
                         if (p.description.isNotBlank()) Text(p.description, color = c.suave, style = Letra.menor, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text("${tipo(p.category)} · ${notaMedia(p)} · ${numero(p.downloads)} usos", color = c.suave, style = Letra.etiqueta, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    if (p.review != "aprobado") ChapaRevision(p) else Box(Modifier.size(44.dp).clip(RedondoMenor).background(c.relleno.copy(alpha = .16f)).clickable(role = Role.Button) { usar(p) }.semantics { contentDescription = (if (p.category == "apk") "Descargar " else "Abrir ") + p.title }, Alignment.Center) { Icon(if (p.category == "apk") Iconos.Descargar else Iconos.Jugar, null, Modifier.size(19.dp), c.acento) }
+                    if (p.review != "aprobado") ChapaRevision(p) else Box(Modifier.size(44.dp).clip(RedondoMenor).background(c.relleno.copy(alpha = .16f)).clickable(role = Role.Button) { usar(p) }.semantics { contentDescription = (if (esDescarga(p.category)) "Descargar " else "Abrir ") + p.title }, Alignment.Center) { Icon(if (p.category == "apk") Iconos.Descargar else Iconos.Jugar, null, Modifier.size(19.dp), c.acento) }
                 }
             }
         }
@@ -106,8 +107,8 @@ fun ColumnScope.DetalleStore(p: Publicacion, imagen: String?, mia: Boolean, ocup
     if (p.review != "aprobado") AvisoLinea(if (p.review == "pendiente") Aviso("Administración lo está revisando. De momento solo lo ves tú.") else Aviso("No se aprobó: ${p.nota}", true))
     if (p.description.isNotBlank()) Text(p.description, color = c.texto, style = Letra.cuerpo)
     AvisoLinea(aviso)
-    if (p.category == "apk") Text("Se descarga en el navegador. Es una app hecha por otra persona: instálala solo si te fías de su autor.", color = c.suave, style = Letra.menor)
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Boton(if (p.category == "apk") "Descargar" else "Abrir", Modifier.weight(1f), icono = if (p.category == "apk") Iconos.Descargar else Iconos.Jugar, ocupado = ocupado, alPulsar = usar); if (p.category != "apk") Boton("Compartir", Modifier.weight(1f), Tono.BORDE, Iconos.Compartir, alPulsar = compartir) }
+    if (esDescarga(p.category)) Text("Se descarga en el navegador${if (p.category == "windows") " y funciona en un PC con Windows, no en el móvil" else ""}. Es una app hecha por otra persona: instálala solo si te fías de su autor.", color = c.suave, style = Letra.menor)
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Boton(if (esDescarga(p.category)) "Descargar" else "Abrir", Modifier.weight(1f), icono = if (esDescarga(p.category)) Iconos.Descargar else Iconos.Jugar, ocupado = ocupado, alPulsar = usar); if (!esDescarga(p.category)) Boton("Compartir", Modifier.weight(1f), Tono.BORDE, Iconos.Compartir, alPulsar = compartir) }
     if (p.review == "aprobado") Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Tu nota", Modifier.weight(1f), c.texto, style = Letra.fuerte)
         for (n in 1..5) Box(Modifier.size(44.dp).clickable(!ocupado, role = Role.Button) { estrellas = n; puntuar(n) }.semantics { contentDescription = "$n de 5" }, Alignment.Center) { Text(if (n <= estrellas) "★" else "☆", color = if (n <= estrellas) c.ambar else c.suave, style = Letra.titulo) }

@@ -65,7 +65,7 @@ fun Studio(t: Taller, ver: (EnVisor) -> Unit, colaborar: () -> Unit) {
             Row(Modifier.clip(RedondoMenor).background(c.relleno).clickable(role = Role.Button) { archivoPrincipal(t.contenido)?.let { ver(EnVisor("proyecto-${p.id}", t.contenido.archivos, it)) } }.heightIn(min = 40.dp).padding(horizontal = 14.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Icon(Iconos.Jugar, null, Modifier.size(16.dp), c.sobreRelleno); Text("Probar", color = c.sobreRelleno, style = Letra.fuerte) }
             MenuPuntos("Opciones del proyecto", listOfNotNull(
                 Opcion("Publicar en la Store", Iconos.Store) { hoja = HojaStudio.PUBLICAR }.takeIf { t.mio },
-                Opcion("Crear APK", Iconos.Paquete) { t.verCompilaciones(); hoja = HojaStudio.APK }.takeIf { t.mio },
+                Opcion("Crear app (APK o Windows)", Iconos.Paquete) { t.verCompilaciones(); hoja = HojaStudio.APK }.takeIf { t.mio },
                 Opcion("Historial", Iconos.Historial) { t.verHistorial(); hoja = HojaStudio.HISTORIAL },
                 Opcion("Cambiar nombre", Iconos.Editar) { peticion = Peticion("Cambiar nombre", "Nombre del proyecto", "Guardar", t.contenido.nombre) { t.renombrar(it); null } },
                 Opcion("Duplicar", Iconos.Copiar) { nuevoProyecto(false, true) },
@@ -117,7 +117,7 @@ fun Studio(t: Taller, ver: (EnVisor) -> Unit, colaborar: () -> Unit) {
                 anterior!!.isFailure -> AvisoLinea(Aviso("No hay conexión. Cierra y vuelve a intentarlo.", true))
                 else -> { val a = anterior!!.getOrNull(); FormularioStore(a, a?.title ?: t.contenido.nombre.take(60), false, t.ocupado, t.aviso) { ficha, icono -> t.publicar(ficha, icono, a) { hoja = null } } } }
         }
-        HojaStudio.APK -> Hoja({ hoja = null }) { CrearApk(t) { hoja = null } }
+        HojaStudio.APK -> Hoja({ hoja = null }) { CrearApp(t) { hoja = null } }
         null -> {}
     }
     Preguntar(pregunta) { pregunta = null }
@@ -184,7 +184,7 @@ fun FormularioStore(anterior: Publicacion?, nombre: String, apk: Boolean, ocupad
     if (!apk) { Elegir("Tipo", CATEGORIAS, categoria) { categoria = it }; Elegir("Orientación", ORIENTACIONES, orientacion) { orientacion = it }; Interruptor(completa, "Pantalla completa", "Oculta las barras del móvil") { completa = it } }
     Campo(version, { version = it.take(20) }, "Versión", pista = "1.0", accion = ImeAction.Done)
     ElegirIcono(icono != null) { bytes -> if (bytes == null) fallo = "No se pudo leer esa imagen." else icono = bytes }
-    if (apk) Text("Los APK los revisa administración antes de aparecer en la Store.", color = c.suave, style = Letra.menor)
+    if (apk) Text("Los APK y programas los revisa administración antes de aparecer en la Store.", color = c.suave, style = Letra.menor)
     AvisoLinea(fallo?.let { Aviso(it, true) } ?: aviso?.takeIf { it.error })
     Boton(if (anterior != null) "Actualizar" else if (apk) "Enviar a revisión" else "Publicar", Modifier.fillMaxWidth(), ocupado = ocupado) { if (titulo.isBlank()) fallo = "Escribe un nombre." else { fallo = null; enviar(Ficha(titulo.trim(), descripcion.trim(), categoria, version.trim(), orientacion, completa), icono) } }
 }
@@ -197,11 +197,12 @@ fun ElegirIcono(puesto: Boolean, alElegir: (ByteArray?) -> Unit) {
 }
 
 @Composable
-private fun CrearApk(t: Taller, cerrar: () -> Unit) {
+fun CrearApp(t: Taller, cerrar: () -> Unit) {
     val c = LocalColores.current; val abrir = LocalUriHandler.current
     var titulo by rememberSaveable { mutableStateOf(t.contenido.nombre.take(30)) }
     var icono by remember { mutableStateOf<ByteArray?>(null) }
     var publicar by remember { mutableStateOf<Compilacion?>(null) }
+    var plataforma by rememberSaveable { mutableStateOf("apk") }
     val enCurso = t.compilaciones.orEmpty().any { it.status == "compilando" }
     if (enCurso) CadaTanto(10_000, alPrincipio = false) { t.verCompilaciones(true) }
     publicar?.let { x ->
@@ -209,15 +210,16 @@ private fun CrearApk(t: Taller, cerrar: () -> Unit) {
         FormularioStore(null, x.title, true, t.ocupado, t.aviso) { ficha, _ -> t.publicarApk(x, ficha, cerrar) }
         return
     }
-    Seccion("Crear APK", Iconos.Paquete)
-    Text("Convierte este proyecto en una app de Android. Puedes hacer 2 cada 3 días.", color = c.suave, style = Letra.menor)
+    Seccion("Crear app", Iconos.Paquete)
+    Selector(listOf("Android (.apk)", "Windows (.exe)"), if (plataforma == "windows") 1 else 0) { plataforma = if (it == 1) "windows" else "apk" }
+    Text("Cada 3 días puedes hacer 1 programa de Windows o 2 APK. No pongas claves secretas: cualquiera que tenga la app puede ver sus archivos.", color = c.suave, style = Letra.menor)
     Campo(titulo, { titulo = it.take(30) }, "Nombre de la app", accion = ImeAction.Done)
     ElegirIcono(icono != null) { if (it == null) t.fallo("Ese icono no se puede usar.") else icono = it }
     AvisoLinea(t.aviso)
-    Boton("Crear", Modifier.fillMaxWidth(), activo = titulo.isNotBlank() && !enCurso, ocupado = t.ocupado) { t.compilar(titulo, icono) }
+    Boton("Crear", Modifier.fillMaxWidth(), activo = titulo.isNotBlank() && !enCurso, ocupado = t.ocupado) { t.compilar(titulo, icono, plataforma) }
     t.compilaciones?.forEach { x ->
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { Text(x.title, color = c.texto, style = Letra.fuerte); Text(when (x.status) { "compilando" -> "Compilando…"; "listo" -> "Listo · ${hace(momento(x.creado))}"; else -> "Falló. No gasta cupo" }, color = when (x.status) { "listo" -> c.verde; "error" -> c.peligro; else -> c.suave }, style = Letra.menor) }
+            Column(Modifier.weight(1f)) { Text(x.title, color = c.texto, style = Letra.fuerte); Text("${tipo(x.platform)} · " + when (x.status) { "compilando" -> "Compilando…"; "listo" -> "Listo · ${hace(momento(x.creado))}"; else -> "Falló. No gasta cupo" }, color = when (x.status) { "listo" -> c.verde; "error" -> c.peligro; else -> c.suave }, style = Letra.menor) }
             if (x.status == "listo") { BotonIcono(Iconos.Descargar, "Descargar ${x.title}") { t.bajarApk(x) { runCatching { abrir.openUri(it) } } }; BotonIcono(Iconos.Store, "Publicar ${x.title}") { t.aviso = null; publicar = x } }
         }
     }

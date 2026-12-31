@@ -13,6 +13,13 @@ class SeccionesTest {
     private val f = FuenteFalsa()
     private fun TestScope.taller(fuente: Fuente = f, r: RecuerdoFalso = RecuerdoFalso()) = Taller(fuente, backgroundScope, r).also { it.cargar(); runCurrent() }
 
+    @Test fun `crea un programa de Windows y no lo confunde con un APK`() = runTest {
+        val t = taller(); t.compilar(" Laberinto ", null, "windows"); runCurrent()
+        assertEquals(listOf("compilar p1 Laberinto windows"), f.hechos)
+        assertEquals(listOf("windows", "apk"), t.compilaciones!!.map { it.platform })
+        assertEquals(listOf(true, true, false, false), listOf("apk", "windows", "web", "juego").map(::esDescarga))
+    }
+
     @Test fun `abre el principal y guarda solo al dejar de escribir`() = runTest {
         val t = taller()
         assertEquals("index.html", t.archivo); assertEquals(Estado.GUARDADO, t.estado)

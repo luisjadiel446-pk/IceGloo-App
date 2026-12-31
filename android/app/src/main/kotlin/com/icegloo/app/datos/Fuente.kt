@@ -24,7 +24,10 @@ import kotlinx.serialization.Serializable
 /** Lo que se rellena al publicar. */
 data class Ficha(val titulo: String, val descripcion: String, val categoria: String, val version: String, val orientacion: String = "any", val completa: Boolean = false)
 @Serializable data class Uso(@SerialName("item_id") val publicacion: String, val day: String, val uses: Long)
-@Serializable data class Compilacion(val id: String, val title: String, val status: String, @SerialName("created_at") val creado: String)
+@Serializable data class Compilacion(val id: String, val title: String, val status: String, @SerialName("created_at") val creado: String, val platform: String = "apk")
+
+/** Lo que se descarga en vez de abrirse en el visor, y pasa por revisión. */
+fun esDescarga(categoria: String) = categoria == "apk" || categoria == "windows"
 @Serializable data class Descarga(val url: String, val name: String)
 
 @Serializable data class Grupo(val id: String, val name: String, val description: String = "", @SerialName("owner_id") val dueno: String)
@@ -91,7 +94,7 @@ interface Fuente {
     fun enlaceArchivo(ruta: String): String
     suspend fun leer(p: Publicacion): Map<String, String>
     suspend fun compilaciones(): List<Compilacion>
-    suspend fun compilar(proyecto: String, titulo: String, icono: ByteArray?)
+    suspend fun compilar(proyecto: String, titulo: String, icono: ByteArray?, plataforma: String)
     suspend fun descarga(id: String): Descarga
     suspend fun bajar(enlace: String): ByteArray
 

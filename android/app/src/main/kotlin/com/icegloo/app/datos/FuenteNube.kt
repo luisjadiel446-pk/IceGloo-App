@@ -93,18 +93,19 @@ class FuenteNube(private val sb: SupabaseClient) : Fuente {
         val cubo = sb.storage.from("store")
         val carpeta = "$yo/${UUID.randomUUID()}"
         val subidos = mutableListOf<String>()
+        val windows = proyecto == null && principal.endsWith(".exe", true)
         try {
             // La ruta usa un número para admitir cualquier nombre; el nombre real queda en la base.
             val lista = archivos.sortedByDescending { it.first == principal }.mapIndexed { i, (nombre, bytes) ->
-                val ruta = "$carpeta/$i" + if (proyecto == null) ".apk" else ""
-                cubo.upload(ruta, bytes) { contentType = if (proyecto == null) ContentType("application", "vnd.android.package-archive") else ContentType.parse("text/plain;charset=utf-8") }
+                val ruta = "$carpeta/$i" + when { proyecto != null -> ""; windows -> ".exe"; else -> ".apk" }
+                cubo.upload(ruta, bytes) { contentType = ContentType.parse(when { proyecto != null -> "text/plain;charset=utf-8"; windows -> "application/vnd.microsoft.portable-executable"; else -> "application/vnd.android.package-archive" }) }
                 subidos += ruta
                 Archivo(nombre, ruta)
             }
             var imagenes = anterior?.images.orEmpty()
             if (icono != null) { val ruta = "$carpeta/icon"; cubo.upload(ruta, icono) { contentType = ContentType.Image.PNG }; subidos += ruta; imagenes = listOf(ruta) }
             val fila = buildJsonObject {
-                put("title", ficha.titulo); put("description", ficha.descripcion); put("category", if (proyecto == null) "apk" else ficha.categoria); put("version", ficha.version)
+                put("title", ficha.titulo); put("description", ficha.descripcion); put("category", when { proyecto != null -> ficha.categoria; windows -> "windows"; else -> "apk" }); put("version", ficha.version)
                 put("orientation", if (proyecto == null) "any" else ficha.orientacion); put("fullscreen", proyecto != null && ficha.completa)
                 put("images", JsonArray(imagenes.map(::JsonPrimitive))); put("files", JSON.encodeToJsonElement(lista))
                 put("main_file", if (proyecto == null) null else principal); put("project_id", proyecto)
@@ -132,8 +133,8 @@ class FuenteNube(private val sb: SupabaseClient) : Fuente {
         return r.bodyAsBytes()
     }
     override suspend fun compilaciones() = apk { put("action", "list") }.como<List<Compilacion>>()
-    override suspend fun compilar(proyecto: String, titulo: String, icono: ByteArray?) {
-        apk { put("action", "build"); put("project_id", proyecto); put("title", titulo); if (icono != null) put("icon", Base64.getEncoder().encodeToString(icono)) }
+    override suspend fun compilar(proyecto: String, titulo: String, icono: ByteArray?, plataforma: String) {
+        apk { put("action", "build"); put("platform", plataforma); put("project_id", proyecto); put("title", titulo); if (icono != null) put("icon", Base64.getEncoder().encodeToString(icono)) }
     }
     override suspend fun descarga(id: String) = apk { put("action", "download"); put("id", id) }.como<Descarga>()
 
