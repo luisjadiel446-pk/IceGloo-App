@@ -15,7 +15,7 @@ namespace IceGloo;
 public sealed partial class Editor : Grid
 {
     readonly TextBox caja; readonly TextBlock pintado, numeros; readonly TranslateTransform mover = new(), moverNumeros = new(); readonly Action<string> alCambiar;
-    string nombre = "", actual = ""; int lineas = -1; ScrollViewer? rollo;
+    string nombre = "", actual = ""; int lineas = -1, medidas = -1; ScrollViewer? rollo;
 
     public Editor(Action<string> alCambiar)
     {
@@ -33,7 +33,7 @@ public sealed partial class Editor : Grid
         foreach (var k in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused", "TextControlBackgroundDisabled", "TextControlBorderBrushFocused", "TextControlBorderBrushPointerOver" }) caja.Resources[k] = B(Nada);
         caja.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
         // Lienzos: el texto puede salirse sin empujar nada, y se recorta al borde.
-        var margen = new Grid { Background = B(C.Panel), Children = { numeros } }; Recortar(margen);
+        var margen = new Canvas { Background = B(C.Panel), Width = 52, Children = { numeros } }; Recortar(margen); numeros.SizeChanged += (_, e) => margen.Width = e.NewSize.Width + 26;
         var fondo = new Canvas { Children = { pintado }, IsHitTestVisible = false }; Recortar(fondo);
         var centro = new Grid { Children = { fondo, caja } }; SetColumn(centro, 1); Children.Add(margen); Children.Add(centro);
 
@@ -55,6 +55,14 @@ public sealed partial class Editor : Grid
     void Colocar()
     {
         if (!caja.IsLoaded) return;
+        // Los dos controles redondean distinto el alto de línea; en un archivo largo se nota. Se copia el del TextBox.
+        // Con emojis hay líneas más altas que otras y se deja el natural, que en ambos crece igual.
+        if (medidas != lineas && actual.Length > 0)
+        {
+            medidas = lineas; var alto = 0.0;
+            if (lineas > 1 && !actual.Any(char.IsSurrogate)) { var ultima = actual.LastIndexOf('\n'); alto = (caja.GetRectFromCharacterIndex(ultima, true).Y - caja.GetRectFromCharacterIndex(0, false).Y) / (lineas - 2 > 0 ? lineas - 2 : 1); }
+            foreach (var t in new[] { pintado, numeros }) { t.LineStackingStrategy = lineas > 2 && alto > 8 ? LineStackingStrategy.BlockLineHeight : LineStackingStrategy.MaxHeight; t.LineHeight = lineas > 2 && alto > 8 ? alto : 0; }
+        }
         double x, y; // GetRectFromCharacterIndex no descuenta lo desplazado
         if (actual.Length > 0) { var r = caja.GetRectFromCharacterIndex(0, false); (x, y) = (r.X - (rollo?.HorizontalOffset ?? 0), r.Y - (rollo?.VerticalOffset ?? 0)); } else (x, y) = (caja.Padding.Left, caja.Padding.Top);
         if (Math.Abs(mover.X - x) > .01) mover.X = x; if (Math.Abs(mover.Y - y) > .01) mover.Y = moverNumeros.Y = y;
@@ -81,7 +89,7 @@ public sealed partial class Editor : Grid
                 var h = new TextHighlighter { Foreground = B(De(g.Key)), Background = B(Nada) }; foreach (var t in g) h.Ranges.Add(new() { StartIndex = t.Desde, Length = t.Hasta - t.Desde });
                 pintado.TextHighlighters.Add(h);
             }
-        var n = actual.AsSpan().Count('\n') + 1; if (n != lineas) { lineas = n; numeros.Text = string.Join('\n', Enumerable.Range(1, n)); }
+        var n = actual.AsSpan().Count('\n') + 1; if (n != lineas || actual.Any(char.IsSurrogate)) { lineas = n; medidas = -1; numeros.Text = string.Join('\n', Enumerable.Range(1, n)); }
         Colocar();
     }
     static Color De(Tinta t) => t switch { Tinta.Comentario => C.Suave, Tinta.Texto => C.Verde, Tinta.Palabra => C.Morado, Tinta.Etiqueta => C.Acento, _ => C.Ambar };
