@@ -32,6 +32,9 @@ import com.icegloo.app.logica.*
 import com.icegloo.app.recortarFoto
 import com.icegloo.app.secciones.EnVisor
 import com.icegloo.app.secciones.Estado
+import com.icegloo.app.secciones.Extensiones
+import com.icegloo.app.secciones.PuentePrueba
+import com.icegloo.app.secciones.explicar
 import com.icegloo.app.secciones.Taller
 import com.icegloo.app.ui.*
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +44,7 @@ import kotlinx.coroutines.withContext
 private enum class HojaStudio { ARCHIVOS, PROYECTOS, HISTORIAL, PUBLICAR, APK }
 
 @Composable
-fun Studio(t: Taller, ver: (EnVisor) -> Unit, colaborar: () -> Unit) {
+fun Studio(t: Taller, extensiones: Extensiones?, ver: (EnVisor) -> Unit, colaborar: () -> Unit) {
     val c = LocalColores.current
     val contexto = LocalContext.current; val ambito = rememberCoroutineScope()
     var hoja by rememberSaveable { mutableStateOf<HojaStudio?>(null) }
@@ -52,6 +55,16 @@ fun Studio(t: Taller, ver: (EnVisor) -> Unit, colaborar: () -> Unit) {
     val importar = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { lista -> ambito.launch { lista.forEach { uri -> traer(contexto, uri, t) { pregunta = it } } } }
     val nuevoProyecto = { equipo: Boolean, copia: Boolean -> peticion = Peticion(if (copia) "Duplicar proyecto" else if (equipo) "Proyecto Team" else "Proyecto nuevo", "Nombre", "Crear", when { copia -> "Copia de ${t.contenido.nombre}".take(80); equipo -> "Proyecto en equipo"; else -> "Mi sitio nuevo" }, if (equipo) "Podrás invitar a otras personas por su correo." else null) { hoja = null; t.crear(it, equipo, copia); null } }
 
+    // Una extensión se prueba con datos inventados; con un aspecto se pinta la app de verdad.
+    val extensiones = extensiones?.takeIf { t.esExtension && t.mio }
+    val probar = { id: String ->
+        val e = if (extensiones == null) null else runCatching { leerExtension(t.contenido.archivos) }.onFailure { t.fallo(explicar(it)) }.getOrNull()
+        when { extensiones == null -> archivoPrincipal(t.contenido)?.let { ver(EnVisor("proyecto-$id", t.contenido.archivos, it)) }
+            e == null -> {}
+            e.seccion != null -> ver(EnVisor("proyecto-$id", t.contenido.archivos, e.seccion, puente = PuentePrueba(e.permisos)))
+            else -> extensiones.probando = if (extensiones.probando == null) e.aspecto else null }
+        Unit
+    }
     val p = t.abierto
     if (p == null) {
         Pagina(t, "Studio", "Crea páginas y juegos desde el móvil.") { item { Vacio(Iconos.Studio, "Todavía no tienes proyectos", "Empieza con una página de ejemplo lista para editar.") { Boton("Crear proyecto", icono = Iconos.Nuevo, ocupado = t.ocupado) { nuevoProyecto(false, false) } } } }
@@ -62,8 +75,10 @@ fun Studio(t: Taller, ver: (EnVisor) -> Unit, colaborar: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) { Text(t.contenido.nombre, Modifier.weight(1f, fill = false), c.texto, style = Letra.fuerte, maxLines = 1, overflow = TextOverflow.Ellipsis); Icon(Iconos.Abajo, null, Modifier.padding(start = 4.dp).size(16.dp), c.suave) }
                 Text(t.estado.texto, color = when (t.estado) { Estado.GUARDADO -> c.verde; Estado.PENDIENTE, Estado.GUARDANDO -> c.suave; else -> c.peligro }, style = Letra.etiqueta, maxLines = 1)
             }
-            Row(Modifier.clip(RedondoMenor).background(c.relleno).clickable(role = Role.Button) { archivoPrincipal(t.contenido)?.let { ver(EnVisor("proyecto-${p.id}", t.contenido.archivos, it)) } }.heightIn(min = 40.dp).padding(horizontal = 14.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Icon(Iconos.Jugar, null, Modifier.size(16.dp), c.sobreRelleno); Text("Probar", color = c.sobreRelleno, style = Letra.fuerte) }
+            Row(Modifier.clip(RedondoMenor).background(c.relleno).clickable(role = Role.Button) { probar(p.id) }.heightIn(min = 40.dp).padding(horizontal = 14.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Icon(Iconos.Jugar, null, Modifier.size(16.dp), c.sobreRelleno); Text("Probar", color = c.sobreRelleno, style = Letra.fuerte) }
             MenuPuntos("Opciones del proyecto", listOfNotNull(
+                extensiones?.let { x -> Opcion("Publicar extensión", Iconos.Pieza) { pregunta = Pregunta("¿Publicar la extensión?", "La verán todos en la Store, y quien ya la tenga recibirá esta versión.", "Publicar") { t.publicarExtension { x.cargar(callada = true) } } } },
+                extensiones?.let { x -> if (x.probando != null) Opcion("Dejar de probar el aspecto", Iconos.Ojo) { x.probando = null } else Opcion("Probar el aspecto", Iconos.Ojo) { runCatching { leerExtension(t.contenido.archivos).aspecto ?: throw Explicado("Esta extensión no tiene «tema».") }.onSuccess { x.probando = it }.onFailure { t.fallo(explicar(it)) } } },
                 Opcion("Publicar en la Store", Iconos.Store) { hoja = HojaStudio.PUBLICAR }.takeIf { t.mio },
                 Opcion("Crear app (APK o Windows)", Iconos.Paquete) { t.verCompilaciones(); hoja = HojaStudio.APK }.takeIf { t.mio },
                 Opcion("Historial", Iconos.Historial) { t.verHistorial(); hoja = HojaStudio.HISTORIAL },

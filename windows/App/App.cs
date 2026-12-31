@@ -110,8 +110,17 @@ public static partial class Ventana
         };
         W.Activated += (_, e) => { if (e.WindowActivationState != WindowActivationState.Deactivated && M.Fase == Fase.Dentro) _ = M.Refrescar(); };
         Raiz = new Grid(); W.Content = Raiz; Tema.Poner(m.Apariencia); Montar();
-        var tema = m.Apariencia; m.Cambio += () => W.DispatcherQueue.TryEnqueue(() => { if (m.Apariencia != tema) { tema = m.Apariencia; Tema.Poner(tema); Montar(); } else Decidir(); });
-        CambiaElSistema += () => W.DispatcherQueue.TryEnqueue(() => { if (m.Apariencia == Apariencia.Sistema && SistemaOscuro != C.Oscuro) { Tema.Poner(m.Apariencia); Montar(); } });
+        var tema = m.Apariencia; Aspecto? aspecto = null; Extensiones? mira = null;
+        void AlDia()
+        {
+            // El aspecto de una extensión es de cada persona: fuera de la cuenta se ve el de siempre.
+            var x = m.Secciones?.Extensiones; if (!ReferenceEquals(x, mira)) { if (mira != null) mira.Cambio -= Pronto; mira = x; if (x != null) x.Cambio += Pronto; }
+            var suyo = m.Fase == Fase.Dentro ? x?.Aspecto : null; if (m.Apariencia == tema && ReferenceEquals(suyo, aspecto)) { Decidir(); return; }
+            tema = m.Apariencia; aspecto = suyo; Tema.Poner(tema, aspecto); Montar();
+        }
+        void Pronto() => W.DispatcherQueue.TryEnqueue(AlDia);
+        m.Cambio += Pronto;
+        CambiaElSistema += () => W.DispatcherQueue.TryEnqueue(() => { if (m.Apariencia == Apariencia.Sistema && SistemaOscuro != C.Oscuro) { Tema.Poner(m.Apariencia, aspecto); Montar(); } });
         W.Activate();
     }
     static void Colocar(string? guardada, double escala, SizeInt32? tamano)

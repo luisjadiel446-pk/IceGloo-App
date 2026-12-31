@@ -1,0 +1,7 @@
+{
+  "nombre": "Notas",
+  "descripcion": "Notas para ti y un tablón para todos los que la usan.",
+  "version": "1.0",
+  "seccion": "index.html",
+  "permisos": ["perfil"]
+}

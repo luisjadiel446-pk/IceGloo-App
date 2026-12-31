@@ -98,7 +98,7 @@ class Modelo(app: Application) : AndroidViewModel(app), AccionesCuenta {
         avisoAcceso = null
         val primera = fase != Fase.DENTRO || cuenta == null
         fase = Fase.DENTRO
-        if (primera) cargar()
+        if (primera) { cargar(); secciones?.extensiones?.cargar(callada = true) }
     }
 
     private fun vaciar() { carga?.cancel(); vida?.cancel(); vida = null; secciones = null; persona = null; cuenta = null; resumen = null; fallo = null; cargando = false }

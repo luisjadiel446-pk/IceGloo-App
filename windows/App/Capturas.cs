@@ -51,6 +51,18 @@ static class Capturas
             if (ruta == Ruta.Conectores) { Pulsar("Claude, App y web"); await Foto("19-guia"); Capas.CerrarTodas(); Pulsar("Añadir una IA"); await Foto("19-anadir"); Capas.CerrarTodas(); }
             if (ruta == Ruta.Ajustes) { await m.EmpezarDosPasos(); Pulsar("Verificación en dos pasos"); await Foto("24-dos-pasos", 900); }
         }
+        // Extensiones: la lista, su ficha, una sección que habla con la app y un aspecto.
+        var x = m.Secciones.Extensiones; Marco.Ir(Ruta.Extensiones); await Foto("34-extensiones"); Pulsar("Panel de grupos, extensión"); await Foto("35-ficha-extension"); Capas.CerrarTodas();
+        Pulsar("Crear extensión"); await Foto("35-crear-extension"); Capas.CerrarTodas(); falsa.Guardado[(false, "n")] = System.Text.Json.Nodes.JsonNode.Parse("{\"texto\":\"Comprar pan\"}")!; falsa.Guardado[(true, "n")] = System.Text.Json.Nodes.JsonNode.Parse("{\"texto\":\"Hola a todos\"}")!;
+        Pulsar("Notas"); await Hasta(() => x.Abierta != null); await Pausa(3500); var ext = Buscar<Visor>().FirstOrDefault(); Bien(ext != null, "la extensión se abre como una sección");
+        if (ext != null)
+        {
+            await Web(ext, "36-extension"); await Pantalla("36-extension-real"); Bien(await ext.Probar("typeof chrome.webview.postMessage") == "\"function\"", "la app escucha a la extensión");
+            var prueba = new EnVisor("prueba", new Dictionary<string, string> { ["index.html"] = "<script>(async()=>{const yo=await IceGloo.perfil();await IceGloo.datos.guardar('a',{n:7});const a=await IceGloo.datos.leer('a');let no='MAL';try{await IceGloo.proyectos()}catch(e){no='negado'}await IceGloo.datos.guardar('fin',[yo.usuario,a.n,no,IceGloo.tema.colores.fondo].join('-'))})()</script>" }, "index.html", Puente: new PuenteReal(falsa, "x1", ["perfil"]));
+            ext.Cambiar(prueba); for (var i = 0; i < 100 && !falsa.Guardado.ContainsKey((false, "fin")); i++) await Pausa(100); var fin = falsa.Guardado.GetValueOrDefault((false, "fin"))?.ToString(); Bien(fin == "ana_01-7-negado-#08090B", "la extensión solo recibe lo permitido: " + fin);
+            falsa.Guardado.Clear(); ext.Cambiar(new("normal", new Dictionary<string, string> { ["index.html"] = "<title>x</title>" }, "index.html")); await Pausa(1500); Bien(await ext.Probar("typeof (window.chrome && chrome.webview && chrome.webview.postMessage)") != "\"function\"" || falsa.Guardado.Count == 0, "una página normal no habla con la app");
+        }
+        x.Salir(); var antesDe = Tema.C.Fondo; x.UsarAspecto(x.Todas[1], true); await Foto("37-aspecto", 1200); Bien(Tema.C.Fondo != antesDe && Tema.C.Verde == Colores.DeNoche.Verde, "el aspecto cambia los colores"); Marco.Ir(Ruta.Inicio); await Foto("37-aspecto-inicio", 900); x.UsarAspecto(x.Todas[1], false); await Pausa(600); Bien(Tema.C.Fondo == antesDe, "y se puede quitar");
         Marco.Ir(Ruta.Inicio); await Pausa(300); Capas.Preguntar("¿Eliminar «Laberinto»?", "Se borran todos sus archivos y su historial. No se puede deshacer.", "Eliminar", () => { }); await Foto("26-pregunta"); Capas.CerrarTodas();
         Pulsar("Buscar secciones y proyectos"); await Foto("27-buscar"); Bien(Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(Ventana.Raiz.XamlRoot) is TextBox, "el buscador tiene el cursor"); Capas.CerrarTodas();
         m.Apariencia = Apariencia.Claro; await Foto("28-inicio-claro", 900); Marco.Ir(Ruta.Studio); await Foto("29-studio-claro", 2500); Marco.Ver(new("pieza", new Dictionary<string, string> { ["index.html"] = "<body style='background:#123;color:#fff;font:40px sans-serif'>Hola</body>" }, "index.html", Titulo: "Prueba")); await Pausa(2500); await Pantalla("29-visor-real"); Capas.CerrarTodas(); Marco.Ir(Ruta.Ajustes); await Foto("30-ajustes-claro");

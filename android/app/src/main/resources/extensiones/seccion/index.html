@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notas</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header><img id="foto" alt="" hidden><h1 id="saludo">Notas</h1></header>
+  <p id="aviso" role="alert"></p>
+
+  <section>
+    <h2>Mis notas</h2>
+    <form id="nueva"><input maxlength="300" placeholder="Escribe una nota" aria-label="Nota nueva" required><button>Guardar</button></form>
+    <ul id="notas"></ul>
+  </section>
+
+  <section>
+    <h2>Tablón</h2>
+    <p>Lo que escribas aquí lo ven todos los que tienen esta extensión, con tu nombre de usuario.</p>
+    <form id="mensaje"><input maxlength="300" placeholder="Di algo a los demás" aria-label="Mensaje nuevo" required><button>Publicar</button></form>
+    <ul id="tablon"></ul>
+  </section>
+  <script src="app.js"></script>
+</body>
+</html>

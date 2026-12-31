@@ -1,0 +1,17 @@
+{
+  "nombre": "Aurora",
+  "descripcion": "Verdes y violetas para toda la app.",
+  "version": "1.0",
+  "tema": {
+    "oscuro": {
+      "fondo": "#0B0A14", "panel": "#15132A", "panelAlto": "#1F1C3B", "campo": "#100E20", "linea": "#322D5C",
+      "texto": "#F4F1FF", "suave": "#A9A3CC", "acento": "#5EEAD4", "relleno": "#2DD4BF", "sobreRelleno": "#06201C",
+      "brillo": 1
+    },
+    "claro": {
+      "fondo": "#F6F4FC", "panel": "#FFFFFF", "panelAlto": "#EDE9F8", "campo": "#FAF9FE", "linea": "#D6CFEC",
+      "texto": "#1E1838", "suave": "#5D5580", "acento": "#0F766E", "relleno": "#0F766E", "sobreRelleno": "#FFFFFF",
+      "brillo": 0.4
+    }
+  }
+}

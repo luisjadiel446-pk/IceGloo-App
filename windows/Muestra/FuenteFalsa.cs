@@ -92,6 +92,23 @@ public class FuenteFalsa : IFuente
     public Task GuardarConexion(string nombre, string url) => Hecho("conexion " + nombre);
     public Task BorrarConexion(string id) => Hecho("borrar conexion " + id);
 
+    public static readonly Agregado[] Extendidas =
+    [
+        new("x1", "Notas", "Notas para ti y un tablón para todos los que la usan.", "1.0", ["perfil"], "index.html", null),
+        new("x2", "Aurora", "Verdes y violetas para toda la app.", "1.0", [], null, System.Text.Json.Nodes.JsonNode.Parse(Extensible.Plantilla("aspecto")[Extensible.Ficha])!["tema"]!.ToJsonString()),
+        new("x3", "Panel de grupos", "Tareas y calendario para cada grupo.", "2.1", ["grupos", "perfil"], "index.html", null),
+    ];
+    public List<Puesta> Puestas { get; } = [new("x1", ["perfil"]), new("x2", [])]; public Dictionary<(bool Comun, string Clave), System.Text.Json.Nodes.JsonNode> Guardado { get; } = [];
+    public Task<Agregado[]> Extensiones() => Da(Extendidas);
+    public Task<Puesta[]> MisExtensiones() => Da(Puestas.ToArray());
+    public Task AgregarExtension(string id, string[] permisos) { Puestas.RemoveAll(p => p.ExtensionId == id); Puestas.Add(new(id, permisos)); return Hecho($"agregar {id} {string.Join(",", permisos)}".Trim()); }
+    public Task QuitarExtension(string id) { Puestas.RemoveAll(p => p.ExtensionId == id); return Hecho("quitar " + id); }
+    public Task<Dictionary<string, string>> ArchivosExtension(string id) => Da(Extensible.Plantilla("seccion"));
+    public Task<DatoExtension[]> LeerDatos(string id, bool comun, string clave, bool exacta) => Da(Guardado.Where(d => d.Key.Comun == comun && (exacta ? d.Key.Clave == clave : d.Key.Clave.StartsWith(clave))).Select(d => new DatoExtension(d.Key.Clave, d.Value, "ana_01", true, Hace(1))).ToArray());
+    public Task EscribirDato(string id, bool comun, string clave, System.Text.Json.Nodes.JsonNode? valor) { if (valor == null) Guardado.Remove((comun, clave)); else Guardado[(comun, clave)] = valor; return Task.CompletedTask; }
+    public Task PublicarExtension(string proyecto) => Hecho("publicar extensión " + proyecto);
+    public Task RetirarExtension(string id) => Hecho("retirar extensión " + id);
+
     public Task<SesionTerminal[]> Terminales() => Da<SesionTerminal[]>([new("p1", false, DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture))]);
     public virtual Task<ComandoTerminal[]> Comandos() => Da<ComandoTerminal[]>([new(1, "p1", "Claude", "npm test", "pendiente", null, null, null, Hace(5)), new(0, "p1", "Claude", "ls -la", "terminado", "aprobado", "index.html\nstyles.css\n", 0, Hace(400))]);
     public Task<bool> Decidir(long id, bool si) { Hechos.Add($"decidir {id} {si}"); return Da(true); }

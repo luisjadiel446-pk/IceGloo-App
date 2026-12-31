@@ -26,7 +26,7 @@ public static partial class Pantallas
             app ? Texto("Los APK y programas los revisa administración antes de aparecer en la Store.", Letra.Menor, C.Suave) : null, new Zona([s, fallo], () => AvisoLinea(fallo.V != null ? new(fallo.V, true) : s.Aviso is { Error: true } a ? a : null)),
             new Zona(s, () => Boton(anterior != null ? "Actualizar" : app ? "Enviar a revisión" : "Publicar", Enviar, ocupado: s.Ocupado, ancho: true)));
     }
-    static readonly (string? Clave, string Nombre)[] Apartados = [(null, "Todos"), ("web", "Páginas"), ("juego", "Juegos"), ("windows", "Windows"), ("apk", "APK"), ("mias", "Mías")];
+    static readonly (string? Clave, string Nombre)[] Apartados = [(null, "Todos"), ("web", "Páginas"), ("juego", "Juegos"), ("windows", "Windows"), ("apk", "APK"), ("extensiones", "Extensiones"), ("mias", "Mías")];
     static string IconoTipo(string categoria) => categoria switch { "juego" => Iconos.Juego, "apk" => Iconos.Paquete, "windows" => Iconos.Portatil, _ => Iconos.Web };
     static FrameworkElement? ChapaRevision(Publicacion p) => p.Review switch { "pendiente" => Chapa("En revisión", C.Ambar), "rechazado" => Chapa("Rechazado", C.Peligro), _ => null };
     static FrameworkElement IconoApp(Publicacion p, string? imagen, double tamano)
@@ -36,8 +36,9 @@ public static partial class Pantallas
         if (imagen != null) g.Children.Add(new Border { CornerRadius = new(14), Background = new ImageBrush { ImageSource = new BitmapImage(new(imagen)) { DecodePixelWidth = (int)(tamano * 2) }, Stretch = Stretch.UniformToFill } });
         return g;
     }
-    public static FrameworkElement Store(Tienda t)
+    public static FrameworkElement Store(Tienda t, Extensiones x, bool admin)
     {
+        _ = x.Cargar(x.Lista);
         var apartado = new Dato<int>(0); var texto = new Dato<string>(""); var busca = new Campo(null, pista: "Buscar en la Store", nombre: "Buscar en la Store"); busca.Cambia += () => texto.V = busca.Valor.Trim();
         void Usar(Publicacion p) { if (Logica.EsDescarga(p.Category)) Equipo.Abrir(t.EnlaceDescarga(p)); else _ = t.Abrir(p, Marco.Ver); }
         async void Subir()
@@ -47,18 +48,20 @@ public static partial class Pantallas
             t.Aviso = null; Capas.Hoja("Publicar una app", Iconos.Paquete, cerrar => FormularioStore(null, System.IO.Path.GetFileNameWithoutExtension(nombre), true, t, (ficha, icono) => _ = t.SubirApp(nombre, datos, ficha, icono, cerrar)));
         }
         void Detalle(Publicacion x) => Capas.Hoja("Ficha", null, cerrar => new Zona(t, () => t.Todas.FirstOrDefault(p => p.Id == x.Id) is { } p ? DetalleStore(t, p, () => Usar(p), cerrar) : null), 520, true);
-        return Pagina(t, "Store", "Páginas, juegos y apps de la comunidad.", () => [new Zona([apartado, texto], () =>
+        return Pagina(t, "Store", "Páginas, juegos y apps de la comunidad.", () => [new Zona([apartado, texto, x], () =>
         {
             var filtro = Apartados[apartado.V].Clave; var vistas = t.Todas.Where(p => (filtro == null || (filtro == "mias" ? p.OwnerId == t.Yo : p.Category == filtro)) && $"{p.Title} {p.Description}".Contains(texto.V, StringComparison.CurrentCultureIgnoreCase)).ToList();
-            if (vistas.Count == 0) return Vacio(Iconos.Store, texto.V == "" ? "Aún no hay nada aquí" : $"Nada coincide con «{texto.V}»", texto.V == "" ? "Publica tu proyecto desde Studio." : "Prueba con otra palabra.");
-            return EnBaldosas(330, vistas.Select(p =>
+            var extensiones = filtro is null or "extensiones" ? x.Todas.Where(e => e.Published && $"{e.Name} {e.Description}".Contains(texto.V, StringComparison.CurrentCultureIgnoreCase)).ToList() : [];
+            if (filtro == "extensiones" && x.Aviso is { Error: true }) return AvisoLinea(x.Aviso);
+            if (vistas.Count == 0 && extensiones.Count == 0) return Vacio(Iconos.Store, texto.V == "" ? "Aún no hay nada aquí" : $"Nada coincide con «{texto.V}»", texto.V == "" ? filtro == "extensiones" ? "Las publica administración. Vuelve pronto." : "Publica tu proyecto desde Studio." : "Prueba con otra palabra.");
+            return EnBaldosas(330, extensiones.Select(e => FichaExtension(x, e, admin)).Concat<UIElement>(vistas.Select(p =>
             {
                 var boton = p.Review != "aprobado" ? ChapaRevision(p) : BotonIcono(Logica.EsDescarga(p.Category) ? Iconos.Descargar : Iconos.Jugar, (Logica.EsDescarga(p.Category) ? "Descargar " : "Abrir ") + p.Title, () => Usar(p), color: C.Acento).Con(b => b.Background = B(C.Relleno, .16));
                 var ficha = Tarjeta(Fila(14, IconoApp(p, t.Imagen(p), 58), Columna(3, Texto(p.Title, Letra.Fuerte, lineas: 1), p.Description == "" ? null : Texto(p.Description, Letra.Menor, C.Suave, 2), Texto($"{Logica.Tipo(p.Category)} · {Logica.NotaMedia(p)} · {Logica.Numero(p.Downloads)} usos", Letra.Etiqueta, C.Suave, 1)).Estira(), new Border { Width = p.Review == "aprobado" ? 40 : 88 }), alPulsar: () => Detalle(p), nombre: $"{p.Title}, {Logica.Tipo(p.Category)}");
                 // El botón va encima y no dentro: un botón dentro de otro no se puede usar con el teclado.
                 if (boton != null) { boton.HorizontalAlignment = HorizontalAlignment.Right; boton.VerticalAlignment = VerticalAlignment.Center; boton.Margin = new(0, 0, 16, 0); }
                 return new Grid { Children = { ficha, boton ?? new Border() } };
-            }), 3);
+            })), 3);
         })], Columna(12, Fila(12, busca.Estira(), Boton("Publicar una app", Subir, Tono.Borde, Iconos.Subir)), new Zona(apartado, () => Filtros([.. Apartados.Select(a => a.Nombre)], apartado.V, i => apartado.V = i))));
     }
     static FrameworkElement DetalleStore(Tienda t, Publicacion p, Action usar, Action cerrar)

@@ -17,6 +17,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.icegloo.app.Cuenta
+import com.icegloo.app.datos.Agregado
 import com.icegloo.app.datos.Proyecto
 import com.icegloo.app.ui.*
 
@@ -28,6 +29,7 @@ enum class Ruta(val nombre: String, val icono: ImageVector, val detalle: String)
     GRUPOS("Grupos", Iconos.Grupos, "Espacios compartidos y chat"),
     MAS("Más", Iconos.Mas, "Todas las secciones"),
     STORE("Store", Iconos.Store, "Páginas, juegos y programas"),
+    EXTENSIONES("Extensiones", Iconos.Pieza, "Agregados para tu IceGloo"),
     CHAT("Chat IA", Iconos.Chat, "Habla con tu equipo de IA"),
     CONECTORES("Conectores", Iconos.Conectores, "Conecta Claude, Gemini y más"),
     COLABORAR("Colaborar", Iconos.Colaborar, "Proyectos Team"),
@@ -40,7 +42,7 @@ enum class Ruta(val nombre: String, val icono: ImageVector, val detalle: String)
 val PRINCIPALES = listOf(Ruta.INICIO, Ruta.STUDIO, Ruta.TERMUX, Ruta.GRUPOS, Ruta.MAS)
 
 @Composable
-fun Mas(cuenta: Cuenta?, ir: (Ruta) -> Unit) {
+fun Mas(cuenta: Cuenta?, extensiones: List<Agregado>, abrir: (Agregado) -> Unit, ir: (Ruta) -> Unit) {
     val c = LocalColores.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
         if (cuenta != null) Tarjeta(Modifier.fillMaxWidth(), luz = true, alPulsar = { ir(Ruta.AJUSTES) }) {
@@ -51,10 +53,13 @@ fun Mas(cuenta: Cuenta?, ir: (Ruta) -> Unit) {
                 Icon(Iconos.Chevron, null, Modifier.size(20.dp), c.suave)
             }
         }
-        Ruta.entries.filter { it !in PRINCIPALES && (it != Ruta.ADMIN || cuenta?.admin == true) }.chunked(2).forEach { par ->
+        val sitios = Ruta.entries.filter { it !in PRINCIPALES && (it != Ruta.ADMIN || cuenta?.admin == true) }.map { r -> Hueco(r.nombre, r.detalle, r.icono) { ir(r) } }
+        // Las secciones de las extensiones van junto a la suya.
+        val donde = sitios.indexOfFirst { it.nombre == Ruta.EXTENSIONES.nombre } + 1
+        (sitios.take(donde) + extensiones.map { e -> Hueco(e.name, "Extensión", Iconos.Pieza) { abrir(e) } } + sitios.drop(donde)).chunked(2).forEach { par ->
             Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {
                 par.forEach { r ->
-                    Tarjeta(Modifier.weight(1f).fillMaxHeight(), alPulsar = { ir(r) }) {
+                    Tarjeta(Modifier.weight(1f).fillMaxHeight(), alPulsar = r.abrir) {
                         Icon(r.icono, null, Modifier.size(24.dp), c.acento)
                         Text(r.nombre, Modifier.padding(top = 10.dp), c.texto, style = Letra.fuerte)
                         Text(r.detalle, color = c.suave, style = Letra.menor)
@@ -66,19 +71,23 @@ fun Mas(cuenta: Cuenta?, ir: (Ruta) -> Unit) {
     }
 }
 
+private class Hueco(val nombre: String, val detalle: String, val icono: ImageVector, val abrir: () -> Unit)
+
 /** Buscador emergente: secciones y proyectos. */
 @Composable
-fun Buscador(proyectos: List<Proyecto>, admin: Boolean, abrirProyecto: (String) -> Unit, ir: (Ruta) -> Unit) {
+fun Buscador(proyectos: List<Proyecto>, admin: Boolean, extensiones: List<Agregado>, abrir: (Agregado) -> Unit, abrirProyecto: (String) -> Unit, ir: (Ruta) -> Unit) {
     val c = LocalColores.current
     var texto by remember { mutableStateOf("") }
     val secciones = Ruta.entries.filter { it != Ruta.MAS && (it != Ruta.ADMIN || admin) && (it.nombre.contains(texto.trim(), true) || it.detalle.contains(texto.trim(), true)) }
     val encontrados = if (texto.isBlank()) emptyList() else proyectos.filter { it.name.contains(texto.trim(), true) }.take(20)
+    val agregadas = extensiones.filter { it.name.contains(texto.trim(), true) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Campo(texto, { texto = it }, "Buscar", pista = "Secciones y proyectos", accion = ImeAction.Search)
         LazyColumn(Modifier.fillMaxWidth().heightIn(min = 320.dp), contentPadding = PaddingValues(vertical = 12.dp)) {
             items(encontrados, Proyecto::id) { Hallazgo(it.name, "Proyecto", Iconos.Studio) { abrirProyecto(it.id) } }
+            items(agregadas, Agregado::id) { Hallazgo(it.name, "Extensión", Iconos.Pieza) { abrir(it) } }
             items(secciones, Ruta::name) { Hallazgo(it.nombre, it.detalle, it.icono) { ir(it) } }
-            if (encontrados.isEmpty() && secciones.isEmpty()) item { Text("Nada coincide con «$texto».", color = c.suave, style = Letra.cuerpo) }
+            if (encontrados.isEmpty() && agregadas.isEmpty() && secciones.isEmpty()) item { Text("Nada coincide con «$texto».", color = c.suave, style = Letra.cuerpo) }
         }
     }
 }

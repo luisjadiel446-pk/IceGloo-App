@@ -23,17 +23,19 @@ public sealed partial class Visor : Grid
     async void Empezar(object s, RoutedEventArgs e)
     {
         Loaded -= Empezar;
-        try { await Preparar(web); if (cerrado) return; Escuchar(); web.CoreWebView2.Navigate($"https://{Sitio}/visor.html"); }
+        try { await Preparar(web); if (cerrado) return; Escuchar(); Ir(); }
         catch (Exception x) when (!cerrado) { Equipo.Apuntar(x); Decir("Falta Microsoft Edge WebView2, que es lo que abre las páginas. Instálalo desde la web de Microsoft y vuelve a intentarlo."); }
         catch (Exception) { }
     }
+    /// <summary>Solo las extensiones pueden hablar con la app.</summary>
+    void Ir() { web.CoreWebView2.Settings.IsWebMessageEnabled = pagina.Puente != null; web.CoreWebView2.Navigate($"https://{Sitio}/visor.html"); }
     static async Task Preparar(WebView2 web)
     {
         entorno ??= CoreWebView2Environment.CreateWithOptionsAsync(null, CarpetaPaginas, new()).AsTask();
         try { await web.EnsureCoreWebView2Async(await entorno); } catch { entorno = null; throw; }
         var c = web.CoreWebView2; c.SetVirtualHostNameToFolderMapping(Sitio, System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "visor"), CoreWebView2HostResourceAccessKind.DenyCors);
-        var a = c.Settings; a.AreDevToolsEnabled = a.AreDefaultContextMenusEnabled = a.AreHostObjectsAllowed = a.IsWebMessageEnabled = a.IsStatusBarEnabled = a.IsPasswordAutosaveEnabled = a.IsGeneralAutofillEnabled = a.IsBuiltInErrorPageEnabled = false;
-        a.AreBrowserAcceleratorKeysEnabled = false;
+        var a = c.Settings; a.AreDevToolsEnabled = a.AreDefaultContextMenusEnabled = a.AreHostObjectsAllowed = a.IsStatusBarEnabled = a.IsPasswordAutosaveEnabled = a.IsGeneralAutofillEnabled = a.IsBuiltInErrorPageEnabled = false;
+        a.IsWebMessageEnabled = a.AreBrowserAcceleratorKeysEnabled = false;
     }
     void Escuchar()
     {
@@ -48,11 +50,18 @@ public sealed partial class Visor : Grid
         c.DownloadStarting += (_, e) => { e.Cancel = true; e.Handled = true; };
         c.ContainsFullScreenElementChanged += (_, _) => PideTodo?.Invoke(c.ContainsFullScreenElement);
         c.ProcessFailed += (_, e) => { if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.BrowserProcessExited or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive) Decir("La página se quedó sin memoria o dejó de responder, y se cerró."); };
-        c.NavigationCompleted += async (_, e) => { if (abierta || !e.IsSuccess || cerrado) return; abierta = true; await c.ExecuteScriptAsync("abrir(" + JsonSerializer.Serialize(new { id = pagina.Id, entry = pagina.Principal, files = pagina.Archivos }) + ")"); };
+        c.NavigationCompleted += async (_, e) => { if (abierta || !e.IsSuccess || cerrado) return; abierta = true; await c.ExecuteScriptAsync("abrir(" + JsonSerializer.Serialize(new { id = pagina.Id, entry = pagina.Principal, files = pagina.Archivos, extension = pagina.Puente == null ? null : new { oscuro = C.Oscuro, colores = C.ParaWeb() } }) + ")"); };
+        // Lo recibe solo el documento de la app, que está fuera del marco donde corre la extensión.
+        c.WebMessageReceived += async (_, e) =>
+        {
+            if (pagina.Puente is not { } puente || !Propia(e.Source)) return;
+            try { if (await puente.Responder(e.TryGetWebMessageAsString()) is { } r && !cerrado) await c.ExecuteScriptAsync($"responder({r})"); }
+            catch (Exception x) when (x is ArgumentException or InvalidOperationException or System.Runtime.InteropServices.COMException) { }
+        };
     }
     void Decir(string texto) { Cerrar(); Children.Clear(); Children.Add(new Border { Background = B(C.Campo), Padding = new(32), Child = Texto(texto, color: C.Suave, donde: TextAlignment.Center) }); }
     /// <summary>Vuelve a empezar con otros archivos.</summary>
-    public void Cambiar(EnVisor otra) { pagina = otra; if (!cerrado && web.CoreWebView2 != null) web.CoreWebView2.Navigate($"https://{Sitio}/visor.html"); }
+    public void Cambiar(EnVisor otra) { pagina = otra; if (!cerrado && web.CoreWebView2 != null) Ir(); }
     public void Cerrar() { if (cerrado) return; cerrado = true; try { web.Close(); } catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidOperationException) { } }
 #if MUESTRA
     public Task<string> Probar(string js) => web.CoreWebView2.ExecuteScriptAsync(js).AsTask();

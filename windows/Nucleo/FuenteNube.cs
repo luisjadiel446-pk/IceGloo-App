@@ -49,6 +49,18 @@ public class FuenteNube(Conexion sb) : IFuente
     }
     public string? Foto(string? ruta) => ruta == null ? null : Conexion.EnlacePublico("avatars", ruta);
 
+    // ---- Extensiones ----
+    record Extendida(string Id, string Name, string Description, string Version, string[] Permissions, string? Section, JsonNode? Theme, bool Published); record ConArchivos(Dictionary<string, string> Files);
+    public async Task<Agregado[]> Extensiones() => [.. (await sb.Filas<Extendida>("ice_extensions", "select=id,name,description,version,permissions,section,theme,published&order=updated_at.desc&limit=200")).Select(e => new Agregado(e.Id, e.Name, e.Description, e.Version, e.Permissions, e.Section, e.Theme?.ToJsonString(), e.Published))];
+    public Task<Puesta[]> MisExtensiones() => sb.Filas<Puesta>("ice_extension_users", "select=extension_id,granted");
+    public Task AgregarExtension(string id, string[] permisos) => sb.Rpc("add_extension", new { p_id = id, p_granted = permisos });
+    public Task QuitarExtension(string id) => sb.Borrar("ice_extension_users", $"extension_id=eq.{id}&user_id=eq.{Yo}");
+    public async Task<Dictionary<string, string>> ArchivosExtension(string id) => (await sb.Filas<ConArchivos>("ice_extensions", $"select=files&id=eq.{id}")).FirstOrDefault()?.Files ?? throw new Explicado("Esa extensión ya no está disponible.");
+    public Task<DatoExtension[]> LeerDatos(string id, bool comun, string clave, bool exacta) => sb.Rpc<DatoExtension[]>("extension_read", new { p_id = id, p_shared = comun, p_key = clave, p_exact = exacta });
+    public Task EscribirDato(string id, bool comun, string clave, JsonNode? valor) => sb.Rpc("extension_write", new { p_id = id, p_shared = comun, p_key = clave, p_value = valor });
+    public Task PublicarExtension(string proyecto) => sb.Rpc("publish_extension", new { p_project = proyecto });
+    public Task RetirarExtension(string id) => sb.Rpc("withdraw_extension", new { p_id = id });
+
     // ---- Store ----
     public Task<Publicacion[]> Store() => sb.Filas<Publicacion>("store_list", "select=*&order=created_at.desc&limit=200");
     public async Task<Publicacion?> PublicacionDe(string proyecto) => (await sb.Filas<Publicacion>("store_items", $"select=*&project_id=eq.{proyecto}")).FirstOrDefault();

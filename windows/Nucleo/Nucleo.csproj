@@ -7,4 +7,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Las plantillas son las mismas que en Android. -->
+    <EmbeddedResource Include="../../android/app/src/main/resources/extensiones/aspecto/*" LogicalName="aspecto/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../android/app/src/main/resources/extensiones/seccion/*" LogicalName="seccion/%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

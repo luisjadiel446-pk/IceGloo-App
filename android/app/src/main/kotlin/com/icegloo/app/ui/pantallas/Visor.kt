@@ -5,6 +5,8 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.view.ViewGroup
 import android.webkit.*
 import androidx.activity.compose.BackHandler
@@ -24,8 +26,15 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.icegloo.app.datos.Explicado
 import com.icegloo.app.secciones.EnVisor
+import com.icegloo.app.secciones.Puente
+import com.icegloo.app.secciones.explicar
 import com.icegloo.app.ui.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.*
 import java.io.ByteArrayInputStream
 
@@ -34,7 +43,7 @@ private val TIPOS = mapOf("html" to "text/html", "js" to "text/javascript")
 
 /** Ejecuta la página dentro de un marco aislado. La WebView no tiene acceso a la sesión, a los archivos ni al código de la app. */
 @SuppressLint("SetJavaScriptEnabled")
-fun crearVisor(contexto: android.content.Context, pagina: EnVisor, alCaer: () -> Unit) = WebView(contexto).apply {
+fun crearVisor(contexto: android.content.Context, pagina: EnVisor, colores: Colores = Oscuro, ambito: CoroutineScope = MainScope(), alCaer: () -> Unit) = WebView(contexto).apply {
     layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
     settings.apply { javaScriptEnabled = true; domStorageEnabled = true; allowFileAccess = false; allowContentAccess = false; mediaPlaybackRequiresUserGesture = false; setGeolocationEnabled(false); javaScriptCanOpenWindowsAutomatically = false }
     webChromeClient = WebChromeClient()
@@ -56,18 +65,45 @@ fun crearVisor(contexto: android.content.Context, pagina: EnVisor, alCaer: () ->
         override fun onPageFinished(vista: WebView, url: String) {
             if (abierta || Uri.parse(url).host != SITIO) return
             abierta = true
-            vista.evaluateJavascript("abrir(" + buildJsonObject { put("id", pagina.id); put("entry", pagina.principal); putJsonObject("files") { pagina.archivos.forEach { (k, v) -> put(k, v) } } } + ")", null)
+            val puente = pagina.puente
+            fun abrir() = vista.evaluateJavascript("abrir(" + buildJsonObject {
+                put("id", pagina.id); put("entry", pagina.principal); putJsonObject("files") { pagina.archivos.forEach { (k, v) -> put(k, v) } }
+                if (puente != null) putJsonObject("extension") { put("oscuro", colores.oscuro); putJsonObject("colores") { colores.paraWeb().forEach { (k, v) -> put(k, v) } } }
+            } + ")", null)
+            if (puente == null) { abrir(); return }
+            // El canal se entrega antes de abrir la extensión: así ninguna página puede hacerse pasar por la app.
+            val (mio, suyo) = vista.createWebMessageChannel()
+            mio.setWebMessageCallback(object : WebMessagePort.WebMessageCallback() {
+                override fun onMessage(puerto: WebMessagePort, mensaje: WebMessage) {
+                    val texto = mensaje.data ?: return
+                    if (texto == "listo") abrir() else ambito.launch { responder(puente, texto)?.let { puerto.postMessage(WebMessage(it)) } }
+                }
+            }, Handler(Looper.getMainLooper()))
+            vista.postWebMessage(WebMessage("puente", arrayOf(suyo)), Uri.parse("https://$SITIO"))
         }
         override fun onRenderProcessGone(vista: WebView, detalle: RenderProcessGoneDetail): Boolean { alCaer(); return true }
     }
     loadUrl("https://$SITIO/visor.html")
 }
 
+private const val MAXIMO_PEDIDO = 100_000
+/** Contesta a una petición de una extensión. null si no se entiende. */
+internal suspend fun responder(puente: Puente, texto: String): String? {
+    if (texto.length > MAXIMO_PEDIDO * 3) return null
+    val pide = runCatching { Json.parseToJsonElement(texto).jsonObject }.getOrNull() ?: return null
+    val (bien, valor) = try {
+        val datos = pide.getValue("data").jsonPrimitive.content
+        if (datos.length > MAXIMO_PEDIDO) throw Explicado("Eso es demasiado grande para guardarlo.")
+        true to puente.pedir(pide.getValue("what").jsonPrimitive.content, Json.parseToJsonElement(datos).jsonObject)
+    } catch (e: CancellationException) { throw e } catch (e: Exception) { false to JsonPrimitive(explicar(e)) }
+    return buildJsonObject { put("turn", pide["turn"] ?: JsonNull); put("n", pide["n"] ?: JsonNull); put("ok", bien); put("value", valor) }.toString()
+}
+
 @Composable
 fun MarcoWeb(pagina: EnVisor, modifier: Modifier = Modifier) {
     var caida by remember(pagina) { mutableStateOf(false) }
     if (caida) Box(modifier, Alignment.Center) { Text("La página usó demasiada memoria y se cerró.", color = LocalColores.current.suave, style = Letra.cuerpo) }
-    else key(pagina) { AndroidView({ crearVisor(it, pagina) { caida = true } }, modifier, onRelease = { it.stopLoading(); it.destroy() }) }
+    else key(pagina) { val c = LocalColores.current; val ambito = rememberCoroutineScope(); AndroidView({ crearVisor(it, pagina, c, ambito) { caida = true } }, modifier, onRelease = { it.stopLoading(); it.destroy() }) }
 }
 
 /** Página a pantalla completa. */

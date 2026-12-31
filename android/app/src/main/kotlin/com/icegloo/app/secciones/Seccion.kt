@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 fun explicar(e: Throwable): String = if (e is Explicado) e.message!! else {
     val texto = e.message.orEmpty()
     when {
+        "ICE: " in texto -> Regex("ICE: (.+)").find(texto)!!.groupValues[1].trim()
         "Máximo" in texto -> Regex("Máximo [\\w ]+").find(texto)!!.value + "."
         "23505" in texto || "duplicate" in texto -> "Eso ya existe."
         "42501" in texto || "row-level security" in texto -> "No tienes permiso para hacer eso."
@@ -73,6 +74,7 @@ class Secciones(f: Fuente, ambito: CoroutineScope, recuerdo: Recuerdo) {
     val conectores = Conectores(f, ambito)
     val termux = Termux(f, ambito)
     val admin = Admin(f, ambito)
+    val extensiones = Extensiones(f, ambito, recuerdo)
 }
 
 /** Preferencias pequeñas de este móvil. */

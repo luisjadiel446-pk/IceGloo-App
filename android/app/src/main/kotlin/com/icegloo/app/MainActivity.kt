@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.icegloo.app.datos.Agregado
 import com.icegloo.app.secciones.EnVisor
 import com.icegloo.app.ui.*
 import com.icegloo.app.ui.pantallas.*
@@ -50,7 +51,7 @@ class MainActivity : ComponentActivity() {
                 val barras = if (oscuro) SystemBarStyle.dark(Color.Transparent.toArgb()) else SystemBarStyle.light(Color.Transparent.toArgb(), Color.Black.copy(alpha = .3f).toArgb())
                 enableEdgeToEdge(barras, barras)
             }
-            TemaIceGloo(oscuro) {
+            TemaIceGloo(oscuro, modelo.secciones?.extensiones?.aspecto?.takeIf { modelo.fase == Fase.DENTRO }) {
                 Crossfade(modelo.fase, label = "fase") { fase ->
                     when (fase) {
                         Fase.CARGANDO -> Cargando()
@@ -85,23 +86,27 @@ private fun Dentro(modelo: Modelo) {
     val ruta = camino.last()
     val ir = { destino: Ruta ->
         buscando = false; avisos = false
+        if (destino == Ruta.EXTENSIONES) modelo.secciones?.extensiones?.salir()
         // Las pestañas de abajo no se acumulan: «atrás» vuelve a Inicio.
         camino = when { destino == ruta -> camino; destino == Ruta.INICIO -> listOf(destino); destino in PRINCIPALES -> listOf(Ruta.INICIO, destino); else -> (camino - destino) + destino }
     }
     val abrirProyecto = { id: String -> ir(Ruta.STUDIO); modelo.secciones?.taller?.abrir(id); Unit }
+    val admin = modelo.cuenta?.admin == true
+    val abrirExtension = { e: Agregado -> ir(Ruta.EXTENSIONES); modelo.secciones?.extensiones?.entrar(e); Unit }
     BackHandler(camino.size > 1) { camino = camino.dropLast(1) }
     LaunchedEffect(ruta) { if (ruta == Ruta.AJUSTES) modelo.cargarSeguridad() }
     Armazon(ruta, modelo.cuenta, modelo.resumen?.let { it.comandos.isNotEmpty() || it.invitaciones > 0 } == true, { camino = camino.dropLast(1) }, { buscando = true }, { avisos = true }, ir) {
         val s = modelo.secciones
         when (it) {
             Ruta.INICIO -> Inicio(modelo.cuenta, modelo.resumen, modelo.cargando, modelo.fallo, modelo::cargar, abrirProyecto, ir)
-            Ruta.MAS -> Mas(modelo.cuenta, ir)
+            Ruta.MAS -> Mas(modelo.cuenta, modelo.secciones?.extensiones?.conSeccion.orEmpty(), abrirExtension, ir)
             Ruta.PLANES -> Planes()
             Ruta.AJUSTES -> Ajustes(modelo.cuenta, modelo.apariencia, modelo)
             Ruta.NOVEDADES -> NovedadesPantalla()
             else -> if (s != null) when (it) {
-                Ruta.STUDIO -> Studio(s.taller, { pagina = it }) { ir(Ruta.COLABORAR) }
-                Ruta.STORE -> Store(s.tienda) { pagina = it }
+                Ruta.STUDIO -> Studio(s.taller, s.extensiones.takeIf { admin }, { pagina = it }) { ir(Ruta.COLABORAR) }
+                Ruta.STORE -> Store(s.tienda, s.extensiones, admin, { pagina = it }, abrirExtension)
+                Ruta.EXTENSIONES -> ExtensionesPantalla(s.extensiones, admin, abrirProyecto) { ir(Ruta.STORE) }
                 Ruta.BIBLIOTECA -> BibliotecaPantalla(s.biblioteca, { pagina = it }, abrirProyecto, { ir(Ruta.STORE) })
                 Ruta.GRUPOS -> GruposPantalla(s.grupos, abrirProyecto)
                 Ruta.CHAT -> ChatIA(s.equipo, { ir(Ruta.CONECTORES) })
@@ -113,7 +118,7 @@ private fun Dentro(modelo: Modelo) {
             }
         }
     }
-    if (buscando) ModalBottomSheet({ buscando = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.panel) { Buscador(modelo.resumen?.proyectos.orEmpty(), modelo.cuenta?.admin == true, abrirProyecto, ir) }
+    if (buscando) ModalBottomSheet({ buscando = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.panel) { Buscador(modelo.resumen?.proyectos.orEmpty(), admin, modelo.secciones?.extensiones?.conSeccion.orEmpty(), abrirExtension, abrirProyecto, ir) }
     if (avisos) ModalBottomSheet({ avisos = false }, containerColor = c.panel) { Avisos(modelo.resumen, ir) }
     pagina?.let { Visor(it) { pagina = null } }
 }

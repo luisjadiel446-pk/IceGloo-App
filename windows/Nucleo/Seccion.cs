@@ -43,6 +43,7 @@ public abstract class Seccion(IFuente f, CancellationToken vida) : Observable
     {
         if (e is Explicado) return e.Message;
         var texto = e.Message;
+        if (Regex.Match(texto, "ICE: ([^\r\n]+)") is { Success: true } ice) return ice.Groups[1].Value.Trim();
         if (Regex.Match(texto, @"Máximo [\w ]+") is { Success: true } m) return m.Value.Trim() + ".";
         if (texto.Contains("23505") || texto.Contains("duplicate")) return "Eso ya existe.";
         if (texto.Contains("42501") || texto.Contains("row-level security")) return "No tienes permiso para hacer eso.";
@@ -103,4 +104,5 @@ public class Secciones(IFuente f, CancellationToken vida, IRecuerdo recuerdo, Ti
     public Conectores Conectores { get; } = new(f, vida);
     public Termux Termux { get; } = new(f, vida);
     public Admin Admin { get; } = new(f, vida);
+    public Extensiones Extensiones { get; } = new(f, vida, recuerdo);
 }

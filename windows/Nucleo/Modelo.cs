@@ -56,7 +56,7 @@ public class Modelo : Observable
         AvisoAcceso = null;
         var primera = Fase != Fase.Dentro || Cuenta == null;
         Fase = Fase.Dentro;
-        if (primera) _ = Cargar();
+        if (primera) { _ = Cargar(); _ = Secciones!.Extensiones.Cargar(true); }
     }
     sealed class DePersona(IRecuerdo todo, string persona) : IRecuerdo
     {

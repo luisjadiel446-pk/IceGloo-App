@@ -68,7 +68,7 @@
   }
 
   // Se serializa dentro de la página: sustituye localStorage, fetch y los enlaces internos.
-  function bootstrap(seed, sources, entry) {
+  function bootstrap(seed, sources, entry, extension) {
     const post = (message) => window.parent.postMessage(Object.assign({ ice: true }, message), "*");
     function makeStorage(initial, persist) {
       const data = new Map(Object.entries(initial));
@@ -123,12 +123,43 @@
       else if (/^https?:/i.test(href)) { link.target = "_blank"; link.rel = "noopener"; }
     });
     window.addEventListener("error", (event) => post({ type: "error", message: String(event.message) }));
+
+    // Solo en las extensiones: pide las cosas a la app, que decide según lo que la persona aceptó.
+    if (extension) {
+      const waiting = new Map();
+      let last = 0;
+      const ask = (what, data) => new Promise((done, fail) => {
+        const n = ++last;
+        post({ type: "ask", n: n, what: what, data: JSON.stringify(data || {}) });
+        waiting.set(n, [done, fail]);
+      });
+      window.addEventListener("message", (event) => {
+        if (event.source !== window.parent || !event.data || event.data.type !== "answer") return;
+        const pair = waiting.get(event.data.n);
+        if (!pair) return;
+        waiting.delete(event.data.n);
+        if (event.data.ok) pair[0](event.data.value); else pair[1](new Error(event.data.value));
+      });
+      const box = (shared) => ({
+        lista: (prefijo) => ask("lista", { comun: shared, clave: prefijo || "" }),
+        guardar: (clave, valor) => ask("guardar", { comun: shared, clave: String(clave), valor: valor }),
+        borrar: (clave) => ask("borrar", { comun: shared, clave: String(clave) })
+      });
+      const own = box(false);
+      own.leer = (clave) => ask("leer", { clave: String(clave) });
+      window.IceGloo = Object.freeze({
+        perfil: () => ask("perfil"), proyectos: () => ask("proyectos"), archivos: (id) => ask("archivos", { id: String(id) }), grupos: () => ask("grupos"),
+        datos: Object.freeze(own), comun: Object.freeze(box(true)), tema: Object.freeze(extension)
+      });
+      for (const name of Object.keys(extension.colores)) document.documentElement.style.setProperty("--ice-" + name, extension.colores[name]);
+      document.documentElement.style.colorScheme = extension.oscuro ? "dark" : "light";
+    }
   }
 
   const inlineJson = (value) => JSON.stringify(value).replace(/</g, "\\u003c");
   const safeScript = (code) => code.replace(/<\/(script)/gi, "<\\/$1");
 
-  async function build(entry, storage) {
+  async function build(entry, storage, extension) {
     let source = files[entry];
     if (ext(entry) === "md") {
       await loadScript("https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js");
@@ -215,7 +246,7 @@
     }
 
     const boot = page.createElement("script");
-    boot.textContent = safeScript(`(${bootstrap.toString()})(${inlineJson(storage)}, ${inlineJson(files)}, ${inlineJson(entry)});`);
+    boot.textContent = safeScript(`(${bootstrap.toString()})(${inlineJson(storage)}, ${inlineJson(files)}, ${inlineJson(entry)}, ${inlineJson(extension)});`);
     page.head.prepend(boot);
     return "<!doctype html>\n" + page.documentElement.outerHTML;
   }
@@ -226,7 +257,7 @@
     const entry = has(event.data.entry) ? event.data.entry : "index.html";
     try {
       if (!has(entry)) throw new Error("No existe el archivo principal.");
-      const html = await build(entry, event.data.storage || {});
+      const html = await build(entry, event.data.storage || {}, event.data.extension || null);
       document.open();
       document.write(html);
       document.close();

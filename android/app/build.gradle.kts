@@ -7,7 +7,7 @@ plugins {
 
 // La versión de las apps se cambia aquí. El código para Android sale solo: 3.0.0 → 30000.
 val version = "3.0.0"
-val etapa = "beta 3"
+val etapa = "beta 4"
 val (mayor, menor, parche) = version.split(".").map(String::toInt)
 
 android {

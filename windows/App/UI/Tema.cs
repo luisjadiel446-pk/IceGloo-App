@@ -16,6 +16,10 @@ public sealed record Colores(Color Fondo, Color Panel, Color PanelAlto, Color Ca
         H(0x0AFFFFFF), H(0xFFC49BFF), H(0xFF4ADE80), H(0xFFF5B842), H(0xFFFF7B8A), 1, true);
     public static readonly Colores DeDia = new(H(0xFFF3F6FA), H(0xFFFFFFFF), H(0xFFEEF2F7), H(0xFFF8FAFC), H(0xFFD5DDE7), H(0xFF101828), H(0xFF55606F), H(0xFF0369A1), H(0xFF0284C7), H(0xFFFFFFFF),
         H(0x0A0F172A), H(0xFF6D3BBF), H(0xFF147A3D), H(0xFF92600A), H(0xFFC2334D), .45, false);
+    /// <summary>Los colores de una extensión. Los de avisos y errores no cambian.</summary>
+    public Colores Con(Paleta? p) => p == null ? this : this with { Fondo = H(p["fondo"]), Panel = H(p["panel"]), PanelAlto = H(p["panelAlto"]), Campo = H(p["campo"]), Linea = H(p["linea"]), Texto = H(p["texto"]), Suave = H(p["suave"]), Acento = H(p["acento"]), Relleno = H(p["relleno"]), SobreRelleno = H(p["sobreRelleno"]), Brillo = p.Brillo };
+    /// <summary>Lo que recibe una extensión para parecerse a la app.</summary>
+    public Dictionary<string, string> ParaWeb() => new (string Nombre, Color C)[] { ("fondo", Fondo), ("panel", Panel), ("panelAlto", PanelAlto), ("campo", Campo), ("linea", Linea), ("texto", Texto), ("suave", Suave), ("acento", Acento), ("relleno", Relleno), ("sobreRelleno", SobreRelleno) }.ToDictionary(x => x.Nombre, x => $"#{x.C.R:X2}{x.C.G:X2}{x.C.B:X2}");
 }
 
 public enum Letra { Portada, Titulo, Cifra, Seccion, Fuerte, Cuerpo, Menor, Etiqueta }
@@ -44,9 +48,9 @@ public static class Tema
 
     public static bool SistemaOscuro { get { var f = Sistema.GetColorValue(UIColorType.Background); return f.R + f.G + f.B < 384; } }
 
-    public static void Poner(Apariencia a)
+    public static void Poner(Apariencia a, Aspecto? aspecto = null)
     {
-        C = (a == Apariencia.Sistema ? SistemaOscuro : a == Apariencia.Oscuro) ? Colores.DeNoche : Colores.DeDia;
+        C = (a == Apariencia.Sistema ? SistemaOscuro : a == Apariencia.Oscuro) ? Colores.DeNoche.Con(aspecto?.Oscuro) : Colores.DeDia.Con(aspecto?.Claro);
         Mueve = Sistema.AnimationsEnabled;
         // Los menús, las listas y los campos de Windows toman los colores de aquí.
         var r = Application.Current.Resources;

@@ -15,8 +15,11 @@ public sealed partial class Studio : Grid
     readonly Taller t; readonly Editor editor; readonly Grid ladoVivo = new(); readonly ColumnDefinition anchoVivo = new() { Width = new(0) };
     readonly Dato<bool> previa = new(viva); Visor? visor; string? enVisor; readonly Microsoft.UI.Dispatching.DispatcherQueueTimer espera;
 
-    public Studio(Taller t)
+    readonly Extensiones? extensiones; PuentePrueba? prueba; string permisos = "";
+    /// <summary>«extensiones» solo llega si es de administración.</summary>
+    public Studio(Taller t, Extensiones? extensiones)
     {
+        this.extensiones = extensiones;
         this.t = t; editor = new Editor(t.Escribir); _ = t.Cargar(t.Lista); this.CadaTanto(5000, t.Mirar);
         espera = DispatcherQueue.CreateTimer(); espera.Interval = TimeSpan.FromMilliseconds(700); espera.IsRepeating = false; espera.Tick += (_, _) => Refrescar();
         var lleno = Lleno(); var vacio = new Zona(t, () => t.Abierto != null ? null : EnPagina(Columna(16, Titular("Studio", "Crea páginas y juegos desde tu PC."), AvisoLinea(t.Aviso),
@@ -38,8 +41,25 @@ public sealed partial class Studio : Grid
     void Atajo(VirtualKey tecla, VirtualKeyModifiers con, Action hacer) { var k = new KeyboardAccelerator { Key = tecla, Modifiers = con }; k.Invoked += (_, e) => { e.Handled = true; if (!Capas.Hay && t.Abierto != null) hacer(); }; KeyboardAccelerators.Add(k); KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden; }
     bool Cabe => ActualWidth >= 860;
     void Acomodar() { anchoVivo.Width = previa.V && Cabe ? new(.8, GridUnitType.Star) : new(0); ladoVivo.Visibility = previa.V && Cabe ? Visibility.Visible : Visibility.Collapsed; if (!(previa.V && Cabe)) { visor?.Cerrar(); visor = null; enVisor = null; ladoVivo.Children.Clear(); } else if (visor == null && IsLoaded) Refrescar(); }
-    EnVisor? Pagina => t.Abierto is { } p && Estudio.ArchivoPrincipal(t.Contenido) is { } a ? new("proyecto-" + p.Id, t.Contenido.Archivos, a, Titulo: t.Contenido.Nombre) : null;
-    void Probar() { if (Pagina is { } p) Marco.Ver(p); }
+    Extensiones? DeExtension => t.EsExtension && t.Mio ? extensiones : null;
+    EnVisor? Pagina
+    {
+        get
+        {
+            if (t.Abierto is not { } p) return null;
+            if (DeExtension == null) return Estudio.ArchivoPrincipal(t.Contenido) is { } a ? new("proyecto-" + p.Id, t.Contenido.Archivos, a, Titulo: t.Contenido.Nombre) : null;
+            // Una extensión se prueba con datos inventados. Mientras su ficha tenga un error, se queda la vista anterior.
+            Extension e; try { e = Extensible.Leer(t.Contenido.Archivos); } catch (Explicado) { return null; }
+            var ahora = p.Id + string.Join(",", e.Permisos); if (prueba == null || ahora != permisos) { permisos = ahora; prueba = new(e.Permisos); }
+            return e.Seccion == null ? null : new("proyecto-" + p.Id, t.Contenido.Archivos, e.Seccion, Titulo: e.Nombre, Puente: prueba);
+        }
+    }
+    void Probar() { if (Pagina is { } p) Marco.Ver(p); else if (DeExtension != null) ProbarAspecto(); }
+    void ProbarAspecto()
+    {
+        if (DeExtension is not { } x) return; if (x.Probando != null) { x.Probando = null; return; }
+        try { x.Probando = Extensible.Leer(t.Contenido.Archivos).Aspecto ?? throw new Explicado("Esta extensión no tiene «tema»."); } catch (Explicado e) { t.Fallo(e.Message); }
+    }
     void Refrescar()
     {
         if (!IsLoaded || !previa.V || !Cabe || Capas.Hay || Pagina is not { } p) return;
@@ -50,7 +70,7 @@ public sealed partial class Studio : Grid
 
     Grid Lleno()
     {
-        var barra = new Border { Child = new Zona([t, previa], Barra), Background = B(C.Panel, C.Oscuro ? .85 : 1), BorderBrush = B(C.Linea), BorderThickness = new(0, 0, 0, 1), Padding = new(12, 7, 14, 7) };
+        var barra = new Border { Child = new Zona(extensiones == null ? [t, previa] : [t, previa, extensiones], Barra), Background = B(C.Panel, C.Oscuro ? .85 : 1), BorderBrush = B(C.Linea), BorderThickness = new(0, 0, 0, 1), Padding = new(12, 7, 14, 7) };
         var archivos = new Grid { RowDefinitions = { new() { Height = GridLength.Auto }, new() }, Background = B(C.Panel, C.Oscuro ? .85 : 1) };
         archivos.Children.Add(Fila(0, Texto("Archivos", Letra.Fuerte).Margen(14).Estira(), BotonIcono(Iconos.Subir, "Importar archivos", () => _ = Importar(), tamano: 34), BotonIcono(Iconos.Nuevo, "Archivo nuevo", () => Capas.Pedir("Archivo nuevo", "Nombre", "Crear", n => t.CrearArchivo(n), pista: "about.html", detalle: "Para meterlo en una carpeta: imagenes/fondo.svg", maximo: 80), tamano: 34)).Margen(0, 6, 6, 4));
         var arbol = Desplazable(new Zona(t, Arbol).Margen(6, 0, 6, 16)); SetRow(arbol, 1); archivos.Children.Add(arbol);
@@ -80,6 +100,7 @@ public sealed partial class Studio : Grid
         var estado = Texto(Taller.Nombre(t.Estado), Letra.Etiqueta, color, 1);
         var nombre = Pulsable(Fila(6, Columna(0, Texto(t.Contenido.Nombre, Letra.Fuerte, lineas: 1).Con(x => x.MaxWidth = 340), estado), Icono(Iconos.Abajo, 16, C.Suave)).Margen(10, 4, 10, 4), "Cambiar de proyecto", Proyectos);
         var menu = MenuPuntos("Opciones del proyecto", [
+            DeExtension is { } x ? new("Publicar extensión", () => Capas.Preguntar("¿Publicar la extensión?", "La verán todos en la Store, y quien ya la tenga recibirá esta versión.", "Publicar", () => _ = t.PublicarExtension(() => _ = x.Cargar(true)), false)) : null, DeExtension == null ? null : new(DeExtension.Probando != null ? "Dejar de probar el aspecto" : "Probar el aspecto", ProbarAspecto),
             t.Mio ? new("Publicar en la Store", Publicar) : null, t.Mio ? new("Crear app (APK o Windows)", CrearApp) : null, new("Historial", Historial),
             new("Cambiar nombre", () => Capas.Pedir("Cambiar nombre", "Nombre del proyecto", "Guardar", n => { t.Renombrar(n); return null; }, t.Contenido.Nombre, maximo: 80)), new("Duplicar", () => Nuevo(false, true)), p.IsTeam ? new("Equipo", () => Marco.Ir(Ruta.Colaborar)) : null,
             t.Estado is Estado.Fallo or Estado.SinPermiso ? new("Descartar lo no guardado", () => Capas.Preguntar("¿Descartar cambios?", "Se perderá lo que no se ha podido guardar.", "Descartar", () => _ = t.Descartar()), true) : null,

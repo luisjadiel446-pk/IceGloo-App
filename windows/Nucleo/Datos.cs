@@ -44,7 +44,11 @@ public record Resumen(Proyecto[] Proyectos, int Nuevos, int[] Actividad, int Pub
 public record AltaDosPasos(string Factor, string Secreto, string Enlace);
 public record Aviso(string Texto, bool Error = false);
 /// <summary>Una página lista para abrirse en el visor.</summary>
-public record EnVisor(string Id, IReadOnlyDictionary<string, string> Archivos, string Principal, bool Completa = false, string Orientacion = "any", string Titulo = "");
+public record EnVisor(string Id, IReadOnlyDictionary<string, string> Archivos, string Principal, bool Completa = false, string Orientacion = "any", string Titulo = "", Puente? Puente = null);
+/// <summary>Una extensión. El tema llega como el texto que escribió su autor.</summary>
+public record Agregado(string Id, string Name, string Description, string Version, string[] Permissions, string? Section, string? Theme, bool Published = true);
+public record Puesta(string ExtensionId, string[] Granted);
+public record DatoExtension(string Key, System.Text.Json.Nodes.JsonNode? Value, string? Author, bool Mine, string UpdatedAt);
 
 /// <summary>Un fallo con un texto que ya se puede enseñar.</summary>
 public class Explicado(string texto) : Exception(texto);
@@ -126,6 +130,17 @@ public interface IFuente
     Task<PruebaMcp> ProbarConexion(string url);
     Task GuardarConexion(string nombre, string url);
     Task BorrarConexion(string id);
+
+    Task<Agregado[]> Extensiones();
+    Task<Puesta[]> MisExtensiones();
+    Task AgregarExtension(string id, string[] permisos);
+    Task QuitarExtension(string id);
+    Task<Dictionary<string, string>> ArchivosExtension(string id);
+    Task<DatoExtension[]> LeerDatos(string id, bool comun, string clave, bool exacta);
+    /// <summary>Con null se borra.</summary>
+    Task EscribirDato(string id, bool comun, string clave, System.Text.Json.Nodes.JsonNode? valor);
+    Task PublicarExtension(string proyecto);
+    Task RetirarExtension(string id);
 
     Task<SesionTerminal[]> Terminales();
     Task<ComandoTerminal[]> Comandos();

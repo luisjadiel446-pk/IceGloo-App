@@ -15,7 +15,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 
 /** Una página abierta a pantalla completa. */
-data class EnVisor(val id: String, val archivos: Map<String, String>, val principal: String, val completa: Boolean = false, val orientacion: String = "any")
+data class EnVisor(val id: String, val archivos: Map<String, String>, val principal: String, val completa: Boolean = false, val orientacion: String = "any", val puente: Puente? = null)
 
 class Tienda(f: Fuente, ambito: CoroutineScope) : Seccion(f, ambito) {
     var todas by mutableStateOf<List<Publicacion>>(emptyList()); private set

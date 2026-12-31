@@ -3,6 +3,8 @@ package com.icegloo.app.datos
 import com.icegloo.app.logica.Contenido
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 
 @Serializable data class ProyectoLleno(
     val id: String, @SerialName("owner_id") val dueno: String, val name: String, val files: Map<String, String> = emptyMap(),
@@ -60,6 +62,13 @@ data class Agente(val id: String, val alias: String, val rol: String = "", val c
 )
 @Serializable data class CuentaAdmin(val id: String, val email: String, val username: String, val suspended: Boolean, @SerialName("last_sign_in_at") val vista: String? = null)
 @Serializable data class Apunte(val slot: Int, val action: String, val target: String, @SerialName("created_at") val fecha: String)
+
+@Serializable data class Agregado(
+    val id: String, val name: String, val description: String = "", val version: String = "", val permissions: List<String> = emptyList(),
+    val section: String? = null, val theme: JsonObject? = null, val published: Boolean = true,
+)
+@Serializable data class Puesta(@SerialName("extension_id") val extension: String, val granted: List<String>)
+@Serializable data class DatoExtension(val key: String, val value: JsonElement, val author: String? = null, val mine: Boolean, @SerialName("updated_at") val fecha: String)
 
 /** Un fallo con un texto que ya se puede enseñar. */
 class Explicado(texto: String) : Exception(texto)
@@ -135,6 +144,17 @@ interface Fuente {
     suspend fun probarConexion(url: String): PruebaMcp
     suspend fun guardarConexion(nombre: String, url: String)
     suspend fun borrarConexion(id: String)
+
+    suspend fun extensiones(): List<Agregado>
+    suspend fun misExtensiones(): List<Puesta>
+    suspend fun agregarExtension(id: String, permisos: List<String>)
+    suspend fun quitarExtension(id: String)
+    suspend fun archivosExtension(id: String): Map<String, String>
+    suspend fun leerDatos(id: String, comun: Boolean, clave: String, exacta: Boolean): List<DatoExtension>
+    /** Con JsonNull se borra. */
+    suspend fun escribirDato(id: String, comun: Boolean, clave: String, valor: JsonElement)
+    suspend fun publicarExtension(proyecto: String)
+    suspend fun retirarExtension(id: String)
 
     suspend fun terminales(): List<SesionTerminal>
     suspend fun comandos(): List<ComandoTerminal>

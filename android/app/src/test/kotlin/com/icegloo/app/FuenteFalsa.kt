@@ -3,7 +3,9 @@ package com.icegloo.app
 import com.icegloo.app.datos.*
 import com.icegloo.app.logica.Contenido
 import com.icegloo.app.logica.PLANTILLA
+import com.icegloo.app.secciones.Plantilla
 import com.icegloo.app.secciones.Recuerdo
+import kotlinx.serialization.json.*
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -17,6 +19,12 @@ val PUBLICACIONES = listOf(
     Publicacion("d", "yo", "Linterna", "", "apk", files = listOf(Archivo("linterna.apk", "yo/d/linterna.apk")), review = "rechazado", nota = "Pide permisos que no necesita."),
 )
 val GRUPOS = listOf(Grupo("g1", "Estudio Norte", "Juegos pequeños los fines de semana", "yo"), Grupo("g2", "Clase de diseño", "Trabajos del trimestre", "bea"))
+
+val EXTENSIONES = listOf(
+    Agregado("x1", "Notas", "Notas para ti y un tablón para todos los que la usan.", "1.0", listOf("perfil"), "index.html"),
+    Agregado("x2", "Aurora", "Verdes y violetas para toda la app.", "1.0", theme = Json.parseToJsonElement(Plantilla.ASPECTO.leer().getValue("extension.json")).jsonObject["tema"]!!.jsonObject),
+    Agregado("x3", "Panel de grupos", "Tareas y calendario para cada grupo.", "2.1", listOf("grupos", "perfil"), "index.html"),
+)
 
 /** Lo que una prueba no espera usar falla con su nombre. */
 private fun nada(): Fuente = java.lang.reflect.Proxy.newProxyInstance(Fuente::class.java.classLoader, arrayOf(Fuente::class.java)) { _, m, _ -> throw UnsupportedOperationException(m.name) } as Fuente
@@ -53,6 +61,16 @@ open class FuenteFalsa : Fuente by nada() {
     override suspend fun agentes(proyecto: String?) = listOf(Agente("c1", "Claude", "Revisa y coordina", true), Agente("c2", "Gemini", "", false, "gemini", "gemini-3-flash", "La clave ya no sirve."))
     override suspend fun apps() = listOf(AppConectada("c1", "Claude", true, false, hace(90000), hace(200)))
     override suspend fun conexiones(): List<ConexionMcp> = listOf(ConexionMcp("m1", "Documentación", "https://docs.ejemplo.com/mcp", List(4) { Herramienta("h$it") }, hace(7000)))
+    var puestas = listOf(Puesta("x1", listOf("perfil")), Puesta("x2", emptyList()))
+    val datos = LinkedHashMap<Pair<Boolean, String>, JsonElement>()
+    override suspend fun extensiones() = EXTENSIONES
+    override suspend fun misExtensiones() = puestas
+    override suspend fun agregarExtension(id: String, permisos: List<String>) { hechos += "agregar $id $permisos"; puestas = puestas.filter { it.extension != id } + Puesta(id, permisos) }
+    override suspend fun quitarExtension(id: String) { hechos += "quitar $id"; puestas = puestas.filter { it.extension != id } }
+    override suspend fun archivosExtension(id: String) = Plantilla.SECCION.leer()
+    override suspend fun leerDatos(id: String, comun: Boolean, clave: String, exacta: Boolean) = datos.filter { (k, _) -> k.first == comun && if (exacta) k.second == clave else k.second.startsWith(clave) }.map { (k, v) -> DatoExtension(k.second, v, "ana_01", true, hace(1)) }
+    override suspend fun escribirDato(id: String, comun: Boolean, clave: String, valor: JsonElement) { if (valor is JsonNull) datos.remove(comun to clave) else datos[comun to clave] = valor }
+    override suspend fun publicarExtension(proyecto: String) { hechos += "publicar extensión $proyecto" }
     override suspend fun terminales() = listOf(SesionTerminal("p1", false, Instant.now().toString()))
     override suspend fun comandos() = listOf(ComandoTerminal(1, "p1", "Claude", "npm test", "pendiente", creado = hace(5)), ComandoTerminal(0, "p1", "Claude", "ls -la", "terminado", "aprobado", "index.html\nstyles.css\n", 0, hace(400)))
     override suspend fun decidir(id: Long, si: Boolean): Boolean { hechos += "decidir $id $si"; return true }

@@ -177,6 +177,9 @@ public class Taller(IFuente f, CancellationToken vida, IRecuerdo recuerdo, TimeP
         await F.Publicar(ficha, icono, anterior, Abierto!.Id, Estudio.ArchivoPrincipal(Contenido)!, [.. Contenido.Archivos.Select(a => (a.Key, Encoding.UTF8.GetBytes(a.Value)))]);
     }, "Publicado en la Store.", luego);
     public async Task VerCompilaciones(bool callada = false) { try { Compilaciones = await F.Compilaciones(); } catch (Exception e) { if (!callada) Fallo(Explicar(e)); } }
+    /// <summary>El proyecto es una extensión: lleva extension.json.</summary>
+    public bool EsExtension => Contenido.Archivos.ContainsKey(Extensible.Ficha);
+    public Task PublicarExtension(Action luego) => Hacer(async () => { Extensible.Leer(Contenido.Archivos); await ExigirGuardado(); await F.PublicarExtension(Abierto!.Id); }, "Extensión publicada. Ya está en la Store.", luego);
     public Task Compilar(string titulo, byte[]? icono, string plataforma) => Hacer(async () => { await ExigirGuardado(); await F.Compilar(Abierto!.Id, titulo.Trim(), icono, plataforma); Compilaciones = await F.Compilaciones(); }, "En marcha. Tarda unos minutos; puedes cerrar esta ventana.");
     public Task BajarApp(Compilacion c, Action<string> abrir) => Hacer(async () => abrir((await F.Descarga(c.Id)).Url));
     public Task PublicarApp(Compilacion c, Ficha ficha, Action luego) => Hacer(async () =>

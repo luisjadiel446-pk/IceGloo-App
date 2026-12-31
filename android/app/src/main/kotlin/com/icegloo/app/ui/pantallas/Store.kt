@@ -27,41 +27,47 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.icegloo.app.BuildConfig
 import com.icegloo.app.datos.esDescarga
+import com.icegloo.app.datos.Agregado
 import com.icegloo.app.datos.Publicacion
 import com.icegloo.app.logica.ES
 import com.icegloo.app.logica.numero
 import com.icegloo.app.secciones.EnVisor
+import com.icegloo.app.secciones.Extensiones
 import com.icegloo.app.secciones.Tienda
 import com.icegloo.app.ui.*
 import kotlinx.coroutines.launch
 
-private val APARTADOS = listOf(null to "Todos", "web" to "Páginas", "juego" to "Juegos", "apk" to "APK", "windows" to "Windows", "mias" to "Mías")
+private val APARTADOS = listOf(null to "Todos", "web" to "Páginas", "juego" to "Juegos", "apk" to "APK", "windows" to "Windows", "extensiones" to "Extensiones", "mias" to "Mías")
 fun tipo(categoria: String) = when (categoria) { "juego" -> "Juego"; "apk" -> "APK"; "windows" -> "Windows"; else -> "Página" }
 private fun iconoTipo(categoria: String) = when (categoria) { "juego" -> Iconos.Juego; "apk" -> Iconos.Paquete; "windows" -> Iconos.Portatil; else -> Iconos.Web }
 fun notaMedia(p: Publicacion) = if (p.votes == 0L) "Sin votos" else "★ " + String.format(ES, "%.1f", p.rating) + " (${numero(p.votes)})"
 
 @Composable
-fun Store(t: Tienda, ver: (EnVisor) -> Unit) {
+fun Store(t: Tienda, x: Extensiones, admin: Boolean, ver: (EnVisor) -> Unit, abrirExtension: (Agregado) -> Unit) {
     val c = LocalColores.current
     val abrir = LocalUriHandler.current; val contexto = LocalContext.current; val ambito = rememberCoroutineScope()
     var apartado by rememberSaveable { mutableIntStateOf(0) }
     var busca by rememberSaveable { mutableStateOf("") }
     var abierta by remember { mutableStateOf<String?>(null) }
+    var extension by rememberSaveable { mutableStateOf<String?>(null) }
     var pregunta by remember { mutableStateOf<Pregunta?>(null) }
     var apk by remember { mutableStateOf<Pair<String, ByteArray>?>(null) }
-    LaunchedEffect(t) { t.cargar(callada = t.lista) }
+    LaunchedEffect(t) { t.cargar(callada = t.lista); x.cargar(callada = x.lista) }
     val elegirApk = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) ambito.launch {
         val leido = leerArchivo(contexto, uri, 50 * 1024 * 1024)
         if (leido == null || !leido.first.endsWith(".apk", true)) t.fallo("Elige un archivo .apk de 50 MB como máximo.") else { t.aviso = null; apk = leido }
     } }
     val filtro = APARTADOS[apartado].first
     val vistas = t.todas.filter { (when (filtro) { null -> true; "mias" -> it.dueno == t.yo; else -> it.category == filtro }) && "${it.title} ${it.description}".contains(busca.trim(), true) }
+    val extensiones = if (filtro != null && filtro != "extensiones") emptyList() else x.todas.filter { it.published && "${it.name} ${it.description}".contains(busca.trim(), true) }
     val usar = { p: Publicacion -> if (esDescarga(p.category)) runCatching { abrir.openUri(t.enlaceApk(p)) } else t.abrir(p, ver) }
     Pagina(t, "Store", "Páginas, juegos y apps de la comunidad.") {
         item { Campo(busca, { busca = it }, "Buscar en la Store", pista = "Nombre o descripción", accion = ImeAction.Search) }
         item { Filtros(APARTADOS.map { it.second }, apartado) { apartado = it } }
         if (filtro == "apk" || filtro == "mias") item { Boton("Publicar un APK", Modifier.fillMaxWidth(), Tono.BORDE, Iconos.Subir) { elegirApk.launch("*/*") } }
-        if (vistas.isEmpty()) item { Vacio(Iconos.Store, if (busca.isBlank()) "Aún no hay nada aquí" else "Nada coincide con «$busca»", if (busca.isBlank()) "Publica tu proyecto desde Studio." else "Prueba con otra palabra.") }
+        if (filtro == "extensiones" && x.aviso?.error == true) item { AvisoLinea(x.aviso) }
+        items(extensiones, { "e-" + it.id }) { e -> FilaExtension(x, e) { extension = e.id } }
+        if (vistas.isEmpty() && extensiones.isEmpty()) item { Vacio(Iconos.Store, if (busca.isBlank()) "Aún no hay nada aquí" else "Nada coincide con «$busca»", if (busca.isBlank()) { if (filtro == "extensiones") "Las publica administración. Vuelve pronto." else "Publica tu proyecto desde Studio." } else "Prueba con otra palabra.") }
         items(vistas, Publicacion::id) { p ->
             Tarjeta(Modifier.fillMaxWidth(), alPulsar = { abierta = p.id }) {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -76,6 +82,7 @@ fun Store(t: Tienda, ver: (EnVisor) -> Unit) {
             }
         }
     }
+    x.todas.firstOrNull { it.id == extension }?.let { e -> HojaExtension(x, e, admin, { extension = null }) { abrirExtension(e) } }
     t.todas.firstOrNull { it.id == abierta }?.let { p -> Hoja({ abierta = null }) {
         DetalleStore(p, t.imagen(p), p.dueno == t.yo, t.ocupado, t.aviso, { usar(p) }, { runCatching { contexto.compartir("${p.title}\n${BuildConfig.WEB}#app=${p.id}") } }, { t.puntuar(p, it) }) { pregunta = Pregunta("¿Quitar «${p.title}» de la Store?", "Dejará de verse y se borran sus archivos publicados. Tu proyecto de Studio no se toca.", "Quitar") { abierta = null; t.retirar(p) } }
     } }

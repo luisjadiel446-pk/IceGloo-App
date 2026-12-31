@@ -52,6 +52,10 @@ GitHub crea el instalador con cada cambio, lo instala, lo abre y lo desinstala, 
 
 La beta se instala como «IceGloo Beta», al lado de la 2.0.0. La sesión se guarda cifrada con la cuenta de Windows. El instalador no lleva firma de pago, así que Windows puede avisar de que no conoce al editor.
 
+## Extensiones
+
+Agregados que publica administración y que cambian los colores de la app o le suman secciones. Cómo se hacen: [docs/extensiones.md](docs/extensiones.md).
+
 ## Base de datos
 
 Las migraciones, sus pruebas y las funciones del servidor están en el repositorio `icegGoo`, carpeta `supabase/`: la web y las apps usan la misma base.
