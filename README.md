@@ -15,10 +15,12 @@ Windows (C# y WinUI 3) se añadirá en `windows/`.
 En `android/app/src/main/kotlin/com/icegloo/app`:
 
 - `logica/`: reglas sin pantalla ni conexión.
-- `datos/Nube.kt`: todo lo que se pide a Supabase.
+- `datos/`: lo que se pide a Supabase. `Nube.kt` lleva la cuenta y `Fuente.kt`, lo de cada sección.
+- `secciones/`: estado de cada sección. `Taller.kt` es Studio (guardado automático y unión de cambios).
 - `ui/Tema.kt`: **colores y letra. Para cambiar el aspecto, empieza aquí.**
 - `ui/Piezas.kt`: tarjetas, botones, campos y barra inferior.
 - `ui/pantallas/`: una pantalla por archivo. Las secciones están en `Ruta` (`Mas.kt`).
+- `assets/visor/`: ejecuta las páginas aisladas de la app. **No añadas `allow-same-origin`.**
 - `Modelo.kt`: estado de la app y acciones de la cuenta.
 
 ```sh
@@ -28,6 +30,12 @@ cd android
 ```
 
 La versión se cambia en `android/app/build.gradle.kts`. GitHub compila cada cambio y lo prueba en Android 8 y 15.
+
+## Base de datos
+
+Cada cambio va en una migración nueva de `supabase/migrations/`. `sh supabase/pruebas/probar.sh CARPETA_DE_icegGoo` las prueba en un Postgres local. `supabase/pendiente/` guarda la exigencia de los dos pasos: no se aplica hasta que la web pida el código, porque dejaría fuera a quien la use.
+
+Los APK de la Store esperan el visto bueno en **Administración → Por revisar**. Páginas y juegos salen al momento.
 
 ## Firma
 
