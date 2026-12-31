@@ -29,18 +29,18 @@ import com.icegloo.app.R
 data class Colores(
     val fondo: Color, val panel: Color, val panelAlto: Color, val campo: Color, val linea: Color,
     val texto: Color, val suave: Color, val acento: Color, val relleno: Color, val sobreRelleno: Color,
-    val rejilla: Color, val verde: Color, val ambar: Color, val peligro: Color, val brillo: Float, val oscuro: Boolean,
+    val rejilla: Color, val morado: Color, val verde: Color, val ambar: Color, val peligro: Color, val brillo: Float, val oscuro: Boolean,
 )
 
 val Oscuro = Colores(
     fondo = Color(0xFF08090B), panel = Color(0xFF121419), panelAlto = Color(0xFF1A1D24), campo = Color(0xFF0D0F13), linea = Color(0xFF262A33),
     texto = Color(0xFFF3F6FC), suave = Color(0xFF9AA3B2), acento = Color(0xFF45C2FB), relleno = Color(0xFF38BDF8), sobreRelleno = Color(0xFF04121C),
-    rejilla = Color(0x0AFFFFFF), verde = Color(0xFF4ADE80), ambar = Color(0xFFF5B842), peligro = Color(0xFFFF7B8A), brillo = 1f, oscuro = true,
+    rejilla = Color(0x0AFFFFFF), morado = Color(0xFFC49BFF), verde = Color(0xFF4ADE80), ambar = Color(0xFFF5B842), peligro = Color(0xFFFF7B8A), brillo = 1f, oscuro = true,
 )
 val Claro = Colores(
     fondo = Color(0xFFF3F6FA), panel = Color.White, panelAlto = Color(0xFFEEF2F7), campo = Color(0xFFF8FAFC), linea = Color(0xFFD5DDE7),
     texto = Color(0xFF101828), suave = Color(0xFF55606F), acento = Color(0xFF0369A1), relleno = Color(0xFF0284C7), sobreRelleno = Color.White,
-    rejilla = Color(0x0A0F172A), verde = Color(0xFF147A3D), ambar = Color(0xFF92600A), peligro = Color(0xFFC2334D), brillo = .45f, oscuro = false,
+    rejilla = Color(0x0A0F172A), morado = Color(0xFF6D3BBF), verde = Color(0xFF147A3D), ambar = Color(0xFF92600A), peligro = Color(0xFFC2334D), brillo = .45f, oscuro = false,
 )
 
 val LocalColores = staticCompositionLocalOf { Oscuro }

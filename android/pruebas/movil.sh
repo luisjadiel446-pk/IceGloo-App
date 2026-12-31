@@ -1,5 +1,5 @@
 #!/bin/bash
-# Abre el APK de verdad en un emulador. Uso: movil.sh app.apk carpeta
+# Abre el APK de verdad en un emulador. Uso: movil.sh app.apk carpeta app-debug.apk pruebas.apk
 set -euo pipefail
 APK="$1"; OUT="$2"; APP=com.icegloo.app.beta
 mkdir -p "$OUT"
@@ -33,3 +33,8 @@ espera "No se completó" "volver sin código se explica"
 adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 2
 if adb logcat -d | grep -qE "FATAL EXCEPTION|ANR in $APP"; then echo "FALLA  la app se cerró o se bloqueó"; exit 1; fi
 echo "OK  sin cierres"
+
+# El visor de páginas, con la WebView de este Android.
+adb install -r "$3"; adb install -r "$4"
+adb shell am instrument -w com.icegloo.app.test/androidx.test.runner.AndroidJUnitRunner | tee "$OUT/visor.txt"
+grep -q "OK (1 test)" "$OUT/visor.txt" || { echo "FALLA  el visor"; exit 1; }

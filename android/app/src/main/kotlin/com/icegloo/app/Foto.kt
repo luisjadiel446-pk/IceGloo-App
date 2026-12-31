@@ -13,7 +13,7 @@ import java.io.ByteArrayOutputStream
 private const val LADO = 400
 
 /** Recorta la foto en cuadrado y la reduce en el móvil. Al rehacerla se pierde la ubicación que pueda llevar. */
-suspend fun recortarFoto(archivos: ContentResolver, uri: Uri): ByteArray? = withContext(Dispatchers.IO) {
+suspend fun recortarFoto(archivos: ContentResolver, uri: Uri, formato: Bitmap.CompressFormat = Bitmap.CompressFormat.JPEG): ByteArray? = withContext(Dispatchers.IO) {
     runCatching {
         val medida = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         archivos.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, medida) }
@@ -27,6 +27,6 @@ suspend fun recortarFoto(archivos: ContentResolver, uri: Uri): ByteArray? = with
         val lado = minOf(imagen.width, imagen.height)
         val cambio = Matrix().apply { val e = LADO.toFloat() / lado; postScale(e, e); postRotate(giro) }
         val lista = Bitmap.createBitmap(imagen, (imagen.width - lado) / 2, (imagen.height - lado) / 2, lado, lado, cambio, true)
-        ByteArrayOutputStream().also { lista.compress(Bitmap.CompressFormat.JPEG, 88, it) }.toByteArray()
+        ByteArrayOutputStream().also { lista.compress(formato, 88, it) }.toByteArray()
     }.getOrNull()
 }

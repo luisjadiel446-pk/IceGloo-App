@@ -12,7 +12,12 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.icegloo.app.datos.*
+import com.icegloo.app.secciones.*
 import com.icegloo.app.ui.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import androidx.compose.ui.unit.dp
 import com.icegloo.app.ui.pantallas.*
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -36,6 +41,7 @@ class PantallasTest {
         sesiones = listOf(Sesion("1", "IceGloo/3.0.0 (Android 15; Pixel 8)", ahora.toString(), true), Sesion("2", "Mozilla/5.0 (Windows NT 10.0) Chrome/140 Safari/537 Edg/140", ahora.minusSeconds(7200).toString(), false)))
     private val resumen = Resumen(listOf("Laberinto de hielo" to "yo", "Página de la panadería con un nombre muy largo" to "yo", "Marcador" to "otra").mapIndexed { i, (n, d) -> Proyecto("$i", n, d, i == 0, ahora.toString(), ahora.minusSeconds(4000L * i).toString()) },
         1, listOf(0, 2, 1, 4, 3, 6, 2, 0, 5, 8, 6, 9, 7, 12), 4, listOf("Claude", "Gemini"), true, listOf(Comando(1, "Claude", "ls -la", ahora.toString())), 1)
+    private val s by lazy { Secciones(FuenteFalsa(), CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), RecuerdoFalso()) }
     private val nada = object : AccionesCuenta {
         override suspend fun guardarPerfil(usuario: String, nombre: String, bio: String) = bien()
         override suspend fun cambiarFoto(imagen: Uri?) = bien()
@@ -45,6 +51,7 @@ class PantallasTest {
         override suspend fun activarDosPasos(alta: AltaDosPasos, codigo: String) = bien()
         override suspend fun quitarDosPasos(codigo: String) = bien()
         override suspend fun cerrarOtras() = bien()
+        override suspend fun borrarPaginas() = bien()
         override fun ponerApariencia(valor: Apariencia) {}
         override fun salir() {}
     }
@@ -57,8 +64,10 @@ class PantallasTest {
         regla.mainClock.advanceTimeBy(2000)
         regla.onRoot().captureRoboImage("build/pantallas/$nombre.png")
     }
-    @Composable private fun marco(ruta: Ruta) = Armazon(ruta, cuenta, true, {}, {}, {}, {}) {
-        when (it) { Ruta.INICIO -> Inicio(cuenta, resumen, false, null, {}, {}); Ruta.PLANES -> Planes(); Ruta.MAS -> Mas(cuenta.copy(admin = true), {}); Ruta.AJUSTES -> Ajustes(cuenta, Apariencia.OSCURO, nada); else -> EnCamino(it) }
+    @Composable private fun marco(ruta: Ruta, parte: Int = 0) = Armazon(ruta, cuenta, true, {}, {}, {}, {}) {
+        when (it) { Ruta.INICIO -> Inicio(cuenta, resumen, false, null, {}, {}, {}); Ruta.PLANES -> Planes(); Ruta.MAS -> Mas(cuenta.copy(admin = true), {}); Ruta.AJUSTES -> Ajustes(cuenta, Apariencia.OSCURO, nada); 
+            Ruta.STUDIO -> Studio(s.taller, {}, {}); Ruta.STORE -> Store(s.tienda) {}; Ruta.BIBLIOTECA -> BibliotecaPantalla(s.biblioteca, {}, {}, {}, parte); Ruta.GRUPOS -> GruposPantalla(s.grupos, {}, parte)
+            Ruta.CHAT -> ChatIA(s.equipo, {}, parte); Ruta.COLABORAR -> ColaborarPantalla(s.colaborar, {}) {}; Ruta.CONECTORES -> ConectoresPantalla(s.conectores); Ruta.TERMUX -> TermuxPantalla(s.termux); Ruta.NOVEDADES -> NovedadesPantalla(); Ruta.ADMIN -> AdminPantalla(s.admin) }
     }
 
     @Test fun portada() = foto("1-portada") { Acceso(acceso, null, true) }
@@ -70,7 +79,43 @@ class PantallasTest {
     @Test fun mas() = foto("5-mas") { marco(Ruta.MAS) }
     @Test @Config(qualifiers = "w360dp-h1750dp-xhdpi") fun planes() = foto("6-planes") { marco(Ruta.PLANES) }
     @Test @Config(qualifiers = "w360dp-h2650dp-xhdpi") fun ajustes() = foto("7-ajustes") { marco(Ruta.AJUSTES) }
-    @Test fun studio() = foto("8-en-camino") { marco(Ruta.STUDIO) }
+    @Test fun studio() = foto("20-studio") { marco(Ruta.STUDIO) }
+    @Test fun studioClaro() = foto("20-studio-claro", oscuro = false) { marco(Ruta.STUDIO) }
+    @Test fun archivos() = foto("21-archivos") { s.taller.cargar(); TemaIceGloo(true) { Tarjeta { ListaArchivos(s.taller, {}, {}, {}) } } }
+    @Test fun store() = foto("22-store") { marco(Ruta.STORE) }
+    @Test fun storeClaro() = foto("22-store-claro", oscuro = false) { marco(Ruta.STORE) }
+    @Test fun storeGrande() = foto("22-store-grande", letra = 1.5f) { marco(Ruta.STORE) }
+    @Test fun detalle() = foto("23-detalle") { Tarjeta { androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)) { DetalleStore(PUBLICACIONES[0], null, true, false, null, {}, {}, {}, {}) } } }
+    @Test fun formulario() = foto("24-publicar") { Tarjeta { androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)) { FormularioStore(null, "Laberinto", false, false, null) { _, _ -> } } } }
+    @Test @Config(qualifiers = "w360dp-h1000dp-xhdpi") fun analiticas() = foto("25-analiticas") { marco(Ruta.BIBLIOTECA) }
+    @Test fun historial() = foto("26-historial") { marco(Ruta.BIBLIOTECA, 1) }
+    @Test fun piezas() = foto("27-piezas") { marco(Ruta.BIBLIOTECA, 2) }
+    @Test fun grupos() = foto("28-grupos") { marco(Ruta.GRUPOS) }
+    @Test fun chatGrupo() { s.grupos.cargar(); s.grupos.entrar(GRUPOS[0]); foto("29-grupo-chat") { marco(Ruta.GRUPOS) } }
+    @Test fun miembrosGrupo() { s.grupos.cargar(); s.grupos.entrar(GRUPOS[0]); foto("30-grupo-miembros") { marco(Ruta.GRUPOS, 2) } }
+    @Test fun chat() = foto("31-chat") { marco(Ruta.CHAT) }
+    @Test fun tareas() = foto("32-tareas") { marco(Ruta.CHAT, 1) }
+    @Test fun equipo() = foto("33-equipo") { marco(Ruta.CHAT, 3) }
+    @Test fun colaborar() = foto("34-colaborar") { marco(Ruta.COLABORAR) }
+    @Test @Config(qualifiers = "w360dp-h1700dp-xhdpi") fun conectores() = foto("35-conectores") { marco(Ruta.CONECTORES) }
+    @Test @Config(qualifiers = "w360dp-h1200dp-xhdpi") fun termux() = foto("36-termux") { marco(Ruta.TERMUX) }
+    @Test fun novedades() = foto("37-novedades") { marco(Ruta.NOVEDADES) }
+    @Test @Config(qualifiers = "w360dp-h1000dp-xhdpi") fun admin() = foto("38-admin") { marco(Ruta.ADMIN) }
+
+    @Test fun `escribir en el editor cambia el archivo abierto`() {
+        foto("20-studio-editado") { marco(Ruta.STUDIO) }
+        regla.onNodeWithContentDescription("Código de index.html").performTextReplacement("<p>hola</p>")
+        assertEquals("<p>hola</p>", s.taller.contenido.archivos["index.html"])
+        regla.onNodeWithContentDescription("Escribir <").performClick()
+        assertEquals(12, s.taller.texto.length)
+    }
+    @Test fun `rechazar un comando no lo aprueba`() {
+        val f = FuenteFalsa(); val t = Termux(f, CoroutineScope(Dispatchers.Unconfined))
+        regla.setContent { TemaIceGloo(true) { TermuxPantalla(t) } }
+        regla.onNodeWithText("Rechazar").performClick()
+        regla.waitForIdle()
+        assertEquals(listOf("decidir 1 false"), f.hechos)
+    }
 
     @Test fun `el pago mensual cambia los precios`() {
         foto("6-planes-mensual") { marco(Ruta.PLANES) }

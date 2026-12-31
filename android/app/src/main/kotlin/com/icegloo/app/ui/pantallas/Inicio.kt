@@ -32,7 +32,7 @@ import com.icegloo.app.logica.hace
 import com.icegloo.app.ui.*
 
 @Composable
-fun Inicio(cuenta: Cuenta?, resumen: Resumen?, cargando: Boolean, fallo: String?, recargar: () -> Unit, ir: (Ruta) -> Unit) {
+fun Inicio(cuenta: Cuenta?, resumen: Resumen?, cargando: Boolean, fallo: String?, recargar: () -> Unit, abrirProyecto: (String) -> Unit, ir: (Ruta) -> Unit) {
     val c = LocalColores.current
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -56,13 +56,13 @@ fun Inicio(cuenta: Cuenta?, resumen: Resumen?, cargando: Boolean, fallo: String?
                         Icon(Iconos.Termux, null, Modifier.padding(vertical = 5.dp).size(24.dp), if (resumen.terminal) c.verde else c.suave)
                         Text(if (resumen.terminal) "Conectado" else "Sin terminal abierta", color = if (resumen.terminal) c.verde else c.suave, style = Letra.menor)
                     }
-                    Dato("Publicaciones", { ir(Ruta.STORE) }) { CifraAnimada(resumen.publicaciones.toLong()); Text("En la Store", color = c.suave, style = Letra.menor) }
+                    Dato("Publicaciones", { ir(Ruta.BIBLIOTECA) }) { CifraAnimada(resumen.publicaciones.toLong()); Text("En la Store", color = c.suave, style = Letra.menor) }
                 }
             }
             item { Seccion("Proyectos recientes", modifier = Modifier.padding(top = 8.dp)) }
             if (resumen.proyectos.isEmpty()) item { Tarjeta(Modifier.fillMaxWidth()) { Text("Todavía no tienes proyectos.", color = c.texto, style = Letra.fuerte); Text("Los que crees en Studio aparecerán aquí.", color = c.suave, style = Letra.menor) } }
             items(resumen.proyectos.take(5), Proyecto::id) { p ->
-                Tarjeta(Modifier.fillMaxWidth(), alPulsar = { ir(Ruta.STUDIO) }) {
+                Tarjeta(Modifier.fillMaxWidth(), alPulsar = { abrirProyecto(p.id) }) {
                     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                         Text(p.name, Modifier.weight(1f), c.texto, style = Letra.fuerte, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         when { p.equipo -> Chapa("Team"); p.dueno == cuenta?.perfil?.id -> Chapa("Mío", c.suave); else -> Chapa("De un grupo", c.verde) }

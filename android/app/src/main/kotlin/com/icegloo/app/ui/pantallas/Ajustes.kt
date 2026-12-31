@@ -51,6 +51,12 @@ fun Ajustes(cuenta: Cuenta?, apariencia: Apariencia, acciones: AccionesCuenta) {
             Espacio(cuenta)
         }
         Bloque("Apariencia", Iconos.Luna) { Selector(listOf("Oscuro", "Claro", "Sistema"), listOf(Apariencia.OSCURO, Apariencia.CLARO, Apariencia.SISTEMA).indexOf(apariencia)) { acciones.ponerApariencia(listOf(Apariencia.OSCURO, Apariencia.CLARO, Apariencia.SISTEMA)[it]) } }
+        Bloque("Datos de las páginas", Iconos.Web) {
+            val borrar = rememberTarea()
+            Text("Partidas y ajustes que guardan en este móvil las páginas y juegos que abres.", color = c.suave, style = Letra.menor)
+            AvisoLinea(borrar.aviso)
+            Boton("Borrar esos datos", Modifier.fillMaxWidth(), Tono.BORDE, Iconos.Borrar, ocupado = borrar.ocupada) { borrar.lanzar { acciones.borrarPaginas() } }
+        }
         Boton("Cerrar sesión", Modifier.fillMaxWidth(), Tono.PELIGRO, Iconos.Salir, alPulsar = acciones::salir)
         Text("IceGloo ${BuildConfig.VERSION_NAME}", Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp), c.suave, style = Letra.menor)
     }

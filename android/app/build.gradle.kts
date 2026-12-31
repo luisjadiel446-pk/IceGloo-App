@@ -7,7 +7,7 @@ plugins {
 
 // La versión de las apps se cambia aquí. El código para Android sale solo: 3.0.0 → 30000.
 val version = "3.0.0"
-val etapa = "beta 1"
+val etapa = "beta 2"
 val (mayor, menor, parche) = version.split(".").map(String::toInt)
 
 android {
@@ -19,6 +19,7 @@ android {
         targetSdk = 36
         versionCode = mayor * 10000 + menor * 100 + parche
         versionName = version
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Solo la clave "publishable", que es pública. Nunca una service_role.
         buildConfigField("String", "SUPABASE_URL", "\"https://uwqmmnlxapcxejtnnhzs.supabase.co\"")
         buildConfigField("String", "SUPABASE_KEY", "\"sb_publishable_4kSjmVRyLvesfJo_gkLVtQ_Dy0dbG72\"")
@@ -51,7 +52,7 @@ android {
         }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
-    testOptions.unitTests.isIncludeAndroidResources = true
+    testOptions.unitTests { isIncludeAndroidResources = true; all { it.maxParallelForks = 2 } }
     packaging.resources.excludes += "/META-INF/{AL2.0,LGPL2.1,versions/**}"
 }
 
@@ -72,9 +73,12 @@ dependencies {
     implementation(libs.qrcode)
     debugImplementation(libs.compose.test.manifest)
     testImplementation(libs.junit)
+    testImplementation(libs.coroutines.test)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.test)
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)
+    androidTestImplementation(libs.test.runner)
+    androidTestImplementation(libs.junit)
 }

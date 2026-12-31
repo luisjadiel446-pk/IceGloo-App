@@ -41,7 +41,7 @@ import java.util.UUID
 @Serializable private data class Fecha(@SerialName("created_at") val fecha: String)
 @Serializable private data class SoloId(val id: String)
 @Serializable private data class Cliente(@SerialName("client_name") val nombre: String? = null)
-@Serializable private data class Agente(val model: String)
+@Serializable private data class ModeloIA(val model: String)
 @Serializable private data class Terminal(@SerialName("seen_at") val vista: String)
 @Serializable data class Comando(val id: Long, @SerialName("author_name") val autor: String, val command: String, @SerialName("created_at") val creado: String)
 @Serializable private data class Invitacion(@SerialName("group_id") val grupo: String)
@@ -82,6 +82,7 @@ class Nube(contexto: Context) {
     }
 
     private val sb = cliente(true)
+    val fuente: Fuente = FuenteNube(sb)
     // Los correos se abren en cualquier dispositivo, así que su enlace no puede depender de esta app. También comprueba la clave actual sin tocar la sesión.
     private val aparte by lazy { cliente(false) }
 
@@ -151,7 +152,7 @@ class Nube(contexto: Context) {
         val cambios = async { sb.from("ice_file_versions").select(Columns.list("created_at")) { filter { gte("created_at", ahora.minusSeconds(14 * 86400).toString()) }; limit(1000) }.decodeList<Fecha>() }
         val publicaciones = async { sb.from("store_items").select(Columns.list("id")) { filter { eq("owner_id", id) } }.decodeList<SoloId>().size }
         val conectadas = async { sb.from("mcp_tokens").select(Columns.list("client_name")) { filter { gt("expires_at", ahora.toString()) } }.decodeList<Cliente>() }
-        val agentes = async { sb.from("team_agents").select(Columns.list("model")).decodeList<Agente>() }
+        val agentes = async { sb.from("team_agents").select(Columns.list("model")).decodeList<ModeloIA>() }
         val terminales = async { sb.from("terminal_sessions").select(Columns.list("seen_at")).decodeList<Terminal>() }
         val comandos = async {
             sb.from("terminal_commands").select(Columns.list("id", "author_name", "command", "created_at")) {

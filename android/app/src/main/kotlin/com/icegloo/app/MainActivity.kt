@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.icegloo.app.secciones.EnVisor
 import com.icegloo.app.ui.*
 import com.icegloo.app.ui.pantallas.*
 
@@ -63,6 +64,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStop() { super.onStop(); modelo.guardarStudio() }
+
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); recibir(intent) }
 
     private fun recibir(intent: Intent?) {
@@ -78,25 +81,41 @@ private fun Dentro(modelo: Modelo) {
     var camino by rememberSaveable { mutableStateOf(listOf(Ruta.INICIO)) }
     var buscando by remember { mutableStateOf(false) }
     var avisos by remember { mutableStateOf(false) }
+    var pagina by remember { mutableStateOf<EnVisor?>(null) }
     val ruta = camino.last()
     val ir = { destino: Ruta ->
         buscando = false; avisos = false
         // Las pestañas de abajo no se acumulan: «atrás» vuelve a Inicio.
         camino = when { destino == ruta -> camino; destino == Ruta.INICIO -> listOf(destino); destino in PRINCIPALES -> listOf(Ruta.INICIO, destino); else -> (camino - destino) + destino }
     }
+    val abrirProyecto = { id: String -> ir(Ruta.STUDIO); modelo.secciones?.taller?.abrir(id); Unit }
     BackHandler(camino.size > 1) { camino = camino.dropLast(1) }
     LaunchedEffect(ruta) { if (ruta == Ruta.AJUSTES) modelo.cargarSeguridad() }
     Armazon(ruta, modelo.cuenta, modelo.resumen?.let { it.comandos.isNotEmpty() || it.invitaciones > 0 } == true, { camino = camino.dropLast(1) }, { buscando = true }, { avisos = true }, ir) {
-        when {
-            it == Ruta.INICIO -> Inicio(modelo.cuenta, modelo.resumen, modelo.cargando, modelo.fallo, modelo::cargar, ir)
-            it == Ruta.MAS -> Mas(modelo.cuenta, ir)
-            it == Ruta.PLANES -> Planes()
-            it == Ruta.AJUSTES -> Ajustes(modelo.cuenta, modelo.apariencia, modelo)
-            else -> EnCamino(it)
+        val s = modelo.secciones
+        when (it) {
+            Ruta.INICIO -> Inicio(modelo.cuenta, modelo.resumen, modelo.cargando, modelo.fallo, modelo::cargar, abrirProyecto, ir)
+            Ruta.MAS -> Mas(modelo.cuenta, ir)
+            Ruta.PLANES -> Planes()
+            Ruta.AJUSTES -> Ajustes(modelo.cuenta, modelo.apariencia, modelo)
+            Ruta.NOVEDADES -> NovedadesPantalla()
+            else -> if (s != null) when (it) {
+                Ruta.STUDIO -> Studio(s.taller, { pagina = it }) { ir(Ruta.COLABORAR) }
+                Ruta.STORE -> Store(s.tienda) { pagina = it }
+                Ruta.BIBLIOTECA -> BibliotecaPantalla(s.biblioteca, { pagina = it }, abrirProyecto, { ir(Ruta.STORE) })
+                Ruta.GRUPOS -> GruposPantalla(s.grupos, abrirProyecto)
+                Ruta.CHAT -> ChatIA(s.equipo, { ir(Ruta.CONECTORES) })
+                Ruta.COLABORAR -> ColaborarPantalla(s.colaborar, abrirProyecto) { ir(Ruta.STUDIO) }
+                Ruta.CONECTORES -> ConectoresPantalla(s.conectores)
+                Ruta.TERMUX -> TermuxPantalla(s.termux)
+                Ruta.ADMIN -> AdminPantalla(s.admin)
+                else -> {}
+            }
         }
     }
-    if (buscando) ModalBottomSheet({ buscando = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.panel) { Buscador(modelo.resumen?.proyectos.orEmpty(), modelo.cuenta?.admin == true, ir) }
+    if (buscando) ModalBottomSheet({ buscando = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.panel) { Buscador(modelo.resumen?.proyectos.orEmpty(), modelo.cuenta?.admin == true, abrirProyecto, ir) }
     if (avisos) ModalBottomSheet({ avisos = false }, containerColor = c.panel) { Avisos(modelo.resumen, ir) }
+    pagina?.let { Visor(it) { pagina = null } }
 }
 
 /** Cabecera, contenido y barra inferior. */

@@ -13,10 +13,15 @@ import com.icegloo.app.logica.*
 import com.icegloo.app.ui.Aviso
 import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.exceptions.RestException
+import com.icegloo.app.secciones.Recuerdo
+import com.icegloo.app.secciones.Secciones
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withTimeoutOrNull
 
 class IceApp : Application() {
     val nube by lazy { Nube(this) }
@@ -42,6 +47,7 @@ interface AccionesCuenta {
     suspend fun activarDosPasos(alta: AltaDosPasos, codigo: String): Aviso
     suspend fun quitarDosPasos(codigo: String): Aviso
     suspend fun cerrarOtras(): Aviso
+    suspend fun borrarPaginas(): Aviso
     fun ponerApariencia(valor: Apariencia)
     fun salir()
 }
@@ -59,6 +65,14 @@ class Modelo(app: Application) : AndroidViewModel(app), AccionesCuenta {
     var avisoAcceso by mutableStateOf<Aviso?>(null); private set
     var apariencia by mutableStateOf(runCatching { Apariencia.valueOf(ajustes.getString("tema", null)!!) }.getOrDefault(Apariencia.OSCURO)); private set
     val recordar get() = nube.recordar
+
+    /** Las secciones de esta sesión. Al salir se tiran y no queda nada de la cuenta. */
+    var secciones by mutableStateOf<Secciones?>(null); private set
+    private var vida: Job? = null
+    private val recuerdo = object : Recuerdo {
+        override fun leer(nombre: String) = ajustes.getString("$persona:$nombre", null)
+        override fun poner(nombre: String, valor: String?) = ajustes.edit().putString("$persona:$nombre", valor).apply()
+    }
 
     private var persona: String? = null
     private var carga: Job? = null
@@ -79,6 +93,7 @@ class Modelo(app: Application) : AndroidViewModel(app), AccionesCuenta {
     private fun entrarSiPuede() {
         val id = nube.usuario?.id
         if (id != persona) { vaciar(); persona = id }
+        if (secciones == null) { val trabajo = SupervisorJob(viewModelScope.coroutineContext[Job]); vida = trabajo; secciones = Secciones(nube.fuente, CoroutineScope(viewModelScope.coroutineContext + trabajo), recuerdo) }
         if (nube.faltaCodigo()) { fase = Fase.CODIGO; return }
         avisoAcceso = null
         val primera = fase != Fase.DENTRO || cuenta == null
@@ -86,7 +101,7 @@ class Modelo(app: Application) : AndroidViewModel(app), AccionesCuenta {
         if (primera) cargar()
     }
 
-    private fun vaciar() { carga?.cancel(); persona = null; cuenta = null; resumen = null; fallo = null; cargando = false }
+    private fun vaciar() { carga?.cancel(); vida?.cancel(); vida = null; secciones = null; persona = null; cuenta = null; resumen = null; fallo = null; cargando = false }
 
     fun cargar() {
         carga?.cancel()
@@ -169,7 +184,7 @@ class Modelo(app: Application) : AndroidViewModel(app), AccionesCuenta {
     fun reintentar() { fase = Fase.CARGANDO; viewModelScope.launch { try { nube.reintentar() } catch (e: CancellationException) { throw e } catch (e: Exception) { if (fase == Fase.CARGANDO) fase = Fase.SIN_RED } } }
 
     // Sin conexión también hay que poder salir: se borra la sesión de este móvil.
-    override fun salir() { viewModelScope.launch { runCatching { nube.salir() }.onFailure { if (it is CancellationException) throw it; nube.olvidarSesion() } } }
+    override fun salir() { viewModelScope.launch { withTimeoutOrNull(5000) { secciones?.taller?.guardar() }; runCatching { nube.salir() }.onFailure { if (it is CancellationException) throw it; nube.olvidarSesion() } } }
 
     // ---- Ajustes ----
     override suspend fun guardarPerfil(usuario: String, nombre: String, bio: String): Aviso {
@@ -214,5 +229,8 @@ class Modelo(app: Application) : AndroidViewModel(app), AccionesCuenta {
     override suspend fun activarDosPasos(alta: AltaDosPasos, codigo: String) = intenta { nube.comprobarCodigo(codigo, alta.factor); cuenta = cuenta?.copy(dosPasos = true); Aviso("Verificación en dos pasos activada.") }
     override suspend fun quitarDosPasos(codigo: String) = intenta { nube.comprobarCodigo(codigo); nube.quitarDosPasos(); cuenta = cuenta?.copy(dosPasos = false); Aviso("Verificación en dos pasos quitada.") }
     override suspend fun cerrarOtras() = intenta { nube.cerrarOtras(); cuenta = cuenta?.copy(sesiones = nube.sesiones()); Aviso("Se han cerrado las demás sesiones. Pueden tardar hasta una hora en dejar de funcionar.") }
+    /** Al dejar la app se guarda lo que estuviera escrito en Studio. */
+    fun guardarStudio() { val t = secciones?.taller ?: return; viewModelScope.launch { t.guardar() } }
+    override suspend fun borrarPaginas(): Aviso { android.webkit.WebStorage.getInstance().deleteAllData(); return Aviso("Datos de las páginas borrados.") }
     override fun ponerApariencia(valor: Apariencia) { apariencia = valor; ajustes.edit().putString("tema", valor.name).apply() }
 }
