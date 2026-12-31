@@ -1,13 +1,14 @@
 /* Aísla cada página en un iframe sin acceso a la app y guarda su localStorage por separado. */
 (() => {
   "use strict";
+  // Sintaxis de 2017: la WebView de Android 8 sin actualizar no entiende otra.
   const key = (id) => "pagina:" + id;
-  const read = (id) => { try { return JSON.parse(localStorage.getItem(key(id))) || {}; } catch { return {}; } };
+  const read = (id) => { try { return JSON.parse(localStorage.getItem(key(id))) || {}; } catch (e) { return {}; } };
   const say = (text) => { document.getElementById("error").textContent = text; };
   let app = null, frame = null;
 
   function show() {
-    frame?.remove();
+    if (frame) frame.remove();
     say("");
     frame = document.createElement("iframe");
     frame.title = "Página en ejecución";
@@ -18,10 +19,10 @@
     document.body.append(frame);
   }
   addEventListener("message", ({ data, source }) => {
-    if (!data?.ice || !frame || source !== frame.contentWindow) return;
+    if (!data || !data.ice || !frame || source !== frame.contentWindow) return;
     if (data.type === "ready") source.postMessage({ type: "run", files: app.files, entry: app.entry, storage: read(app.id) }, "*");
-    else if (data.type === "storage") { try { localStorage.setItem(key(app.id), JSON.stringify(data.data)); } catch { say("No queda espacio para guardar datos."); } }
-    else if (data.type === "navigate") { app = { ...app, entry: String(data.path) }; show(); }
+    else if (data.type === "storage") { try { localStorage.setItem(key(app.id), JSON.stringify(data.data)); } catch (e) { say("No queda espacio para guardar datos."); } }
+    else if (data.type === "navigate") { app = Object.assign({}, app, { entry: String(data.path) }); show(); }
     else if (data.type === "error") say(String(data.message).slice(0, 300));
   });
   // La llama la app cuando la página está lista.

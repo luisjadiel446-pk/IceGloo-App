@@ -1,13 +1,18 @@
 /* Ejecuta un proyecto dentro de un iframe aislado (origen "null"). */
 (() => {
   "use strict";
+  // Sintaxis de 2017: la WebView de Android 8 sin actualizar no entiende otra.
+  const isolated = () => {
+    if (window.origin !== undefined) return window.origin === "null";
+    try { return !window.localStorage; } catch (e) { return true; }
+  };
   // Sin aislamiento, el código de un proyecto podría leer la sesión de IceGloo.
-  if (window.origin !== "null" || window.parent === window) {
+  if (!isolated() || window.parent === window) {
     document.body.textContent = "Esta página solo funciona dentro de IceGloo.";
     return;
   }
   const host = window.parent;
-  const send = (message) => host.postMessage({ ice: true, ...message }, "*");
+  const send = (message) => host.postMessage(Object.assign({ ice: true }, message), "*");
 
   const MIME = { html: "text/html", htm: "text/html", css: "text/css", js: "text/javascript", mjs: "text/javascript", ts: "text/javascript", json: "application/json", svg: "image/svg+xml", md: "text/markdown", py: "text/x-python", txt: "text/plain" };
   const ext = (name) => name.split(".").pop().toLowerCase();
@@ -19,11 +24,11 @@
     try {
       const url = new URL(reference, "https://ice.local/" + from);
       return url.origin === "https://ice.local" ? decodeURIComponent(url.pathname.slice(1)) : null;
-    } catch { return null; }
+    } catch (e) { return null; }
   }
   const dataUrl = (name, text) => files[name].startsWith("data:") && text === undefined
     ? files[name]
-    : `data:${mime(name)};charset=utf-8,${encodeURIComponent(text ?? files[name])}`;
+    : `data:${mime(name)};charset=utf-8,${encodeURIComponent(text === undefined ? files[name] : text)}`;
 
   function css(text, from, seen = new Set()) {
     return text
@@ -57,7 +62,7 @@
   function moduleCode(code, from) {
     return code.replace(/(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(["'])(\.{0,2}\/[^"']+)\2/g, (all, head, quote, ref) => {
       let name = resolve(ref, from);
-      if (name !== null && !has(name)) name = [name + ".js", name + ".ts"].find(has) ?? name;
+      if (name !== null && !has(name)) name = [name + ".js", name + ".ts"].find(has) || name;
       return has(name) ? `${head}${quote}@ice/${name}${quote}` : all;
     });
   }
@@ -67,13 +72,13 @@
     const post = (message) => window.parent.postMessage(Object.assign({ ice: true }, message), "*");
     function makeStorage(initial, persist) {
       const data = new Map(Object.entries(initial));
-      const save = () => persist && post({ type: "storage", data: Object.fromEntries(data) });
+      const save = () => persist && post({ type: "storage", data: Array.from(data).reduce((all, [key, value]) => { all[key] = value; return all; }, {}) });
       const api = {
         getItem: (key) => data.has(String(key)) ? data.get(String(key)) : null,
         setItem: (key, value) => { data.set(String(key), String(value)); save(); },
         removeItem: (key) => { data.delete(String(key)); save(); },
         clear: () => { data.clear(); save(); },
-        key: (index) => Array.from(data.keys())[index] ?? null
+        key: (index) => index < data.size ? Array.from(data.keys())[index] : null
       };
       return new Proxy(api, {
         get: (target, prop) => prop === "length" ? data.size : prop in target ? target[prop] : data.get(prop),
@@ -92,7 +97,7 @@
         const url = new URL(reference, "https://ice.local/" + entry);
         const name = decodeURIComponent(url.pathname.slice(1));
         return url.origin === "https://ice.local" && Object.prototype.hasOwnProperty.call(sources, name) ? name : null;
-      } catch { return null; }
+      } catch (e) { return null; }
     };
     const realFetch = window.fetch.bind(window);
     window.fetch = (input, options) => {
@@ -216,7 +221,7 @@
   }
 
   window.addEventListener("message", async (event) => {
-    if (event.source !== host || event.data?.type !== "run") return;
+    if (event.source !== host || !event.data || event.data.type !== "run") return;
     files = event.data.files || {};
     const entry = has(event.data.entry) ? event.data.entry : "index.html";
     try {
