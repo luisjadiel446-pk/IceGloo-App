@@ -7,7 +7,16 @@ trap 'adb logcat -d > "$OUT/registro.txt" || true' EXIT
 foto() { adb exec-out screencap -p > "$OUT/$1.png"; }
 mira() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/ui.xml 2>/dev/null | sed 's/></>\n</g' || true; }
 espera() {
-  for _ in $(seq 25); do if mira | grep -q -- "$1"; then echo "OK  $2"; return; fi; sleep 2; done
+  local ve boton
+  for _ in $(seq 25); do
+    ve=$(mira); if grep -q -- "$1" <<< "$ve"; then echo "OK  $2"; return; fi
+    # El lanzador del emulador a veces se bloquea al arrancar y su aviso tapa la app.
+    if grep -q "isn't responding" <<< "$ve" && ! grep -q "IceGloo.* isn't responding" <<< "$ve"; then
+      boton=$(grep 'text="Wait"' <<< "$ve" | grep -o 'bounds="[^"]*"' | grep -oE '[0-9]+' | tr '\n' ' ' || true)
+      if [ -n "$boton" ]; then read -r x1 y1 x2 y2 <<< "$boton"; adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); fi
+    fi
+    sleep 2
+  done
   foto fallo; echo "FALLA  $2. En pantalla:"; mira | grep -oE 'package="[^"]*"|(text|content-desc)="[^"]+"' | sort -u | head -30
   adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" || true
   adb logcat -d | grep -E "FATAL|ANR in|AndroidRuntime|uiautomator|UiAutomation" | tail -30 || true
@@ -20,6 +29,8 @@ toca() {
 }
 # Los avisos de otras apps del emulador taparían la nuestra. Los fallos de IceGloo se buscan al final en el registro.
 adb shell settings put global hide_error_dialogs 1
+# Recién encendido, el emulador tarda en tener internet.
+for _ in $(seq 40); do if adb shell dumpsys connectivity | grep -q "VALIDATED"; then break; fi; sleep 2; done
 adb install -r "$APK"
 adb shell am start -W -n $APP/com.icegloo.app.MainActivity
 espera "Comenzar gratis" "se abre la portada"; foto 1-portada
