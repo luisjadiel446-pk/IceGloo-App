@@ -1,0 +1,89 @@
+using System.Text.Json;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.Web.WebView2.Core;
+using Windows.System;
+using static IceGloo.Piezas;
+using static IceGloo.Tema;
+
+namespace IceGloo;
+
+/// <summary>Ejecuta una página dentro de un marco aislado. No tiene acceso a la sesión, a los archivos ni al código de la app.</summary>
+public sealed partial class Visor : Grid
+{
+    const string Sitio = "visor.icegloo.invalid"; // no existe en internet: lo sirve la propia app
+    static Task<CoreWebView2Environment>? entorno;
+    static string CarpetaPaginas => System.IO.Path.Combine(Equipo.Datos, "paginas");
+    readonly WebView2 web = new(); EnVisor pagina; bool cerrado;
+    /// <summary>La página ha pedido, o ha dejado, la pantalla completa.</summary>
+    public event Action<bool>? PideTodo;
+
+    public Visor(EnVisor pagina) { this.pagina = pagina; Children.Add(web); web.DefaultBackgroundColor = Windows.UI.Color.FromArgb(255, 255, 255, 255); web.Nombrar("Página " + pagina.Titulo); Loaded += Empezar; }
+    async void Empezar(object s, RoutedEventArgs e)
+    {
+        Loaded -= Empezar;
+        try { await Preparar(web); if (cerrado) return; Escuchar(); web.CoreWebView2.Navigate($"https://{Sitio}/visor.html"); }
+        catch (Exception x) when (!cerrado) { Equipo.Apuntar(x); Decir("Falta Microsoft Edge WebView2, que es lo que abre las páginas. Instálalo desde la web de Microsoft y vuelve a intentarlo."); }
+        catch (Exception) { }
+    }
+    static async Task Preparar(WebView2 web)
+    {
+        entorno ??= CoreWebView2Environment.CreateWithOptionsAsync(null, CarpetaPaginas, new()).AsTask();
+        try { await web.EnsureCoreWebView2Async(await entorno); } catch { entorno = null; throw; }
+        var c = web.CoreWebView2; c.SetVirtualHostNameToFolderMapping(Sitio, System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "visor"), CoreWebView2HostResourceAccessKind.DenyCors);
+        var a = c.Settings; a.AreDevToolsEnabled = a.AreDefaultContextMenusEnabled = a.AreHostObjectsAllowed = a.IsWebMessageEnabled = a.IsStatusBarEnabled = a.IsPasswordAutosaveEnabled = a.IsGeneralAutofillEnabled = a.IsBuiltInErrorPageEnabled = false;
+        a.AreBrowserAcceleratorKeysEnabled = false;
+    }
+    void Escuchar()
+    {
+        var c = web.CoreWebView2; var abierta = false;
+        static bool Web(string u) => u.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || u.StartsWith("http://", StringComparison.OrdinalIgnoreCase);
+        static bool Propia(string u) => Uri.TryCreate(u, UriKind.Absolute, out var x) && x.Host == Sitio;
+        c.NavigationStarting += (_, e) => { abierta = false; if (Propia(e.Uri)) return; e.Cancel = true; if (e.IsUserInitiated) Equipo.Abrir(e.Uri); };
+        c.FrameNavigationStarting += (_, e) => { if (!Web(e.Uri) && e.Uri is not ("about:blank" or "about:srcdoc") && !e.Uri.StartsWith("blob:") && !e.Uri.StartsWith("data:")) e.Cancel = true; };
+        // Un enlace hacia fuera se abre en el navegador, y solo si se ha pulsado.
+        c.NewWindowRequested += (_, e) => { e.Handled = true; if (e.IsUserInitiated) Equipo.Abrir(e.Uri); };
+        c.PermissionRequested += (_, e) => { e.State = CoreWebView2PermissionState.Deny; e.Handled = true; };
+        c.DownloadStarting += (_, e) => { e.Cancel = true; e.Handled = true; };
+        c.ContainsFullScreenElementChanged += (_, _) => PideTodo?.Invoke(c.ContainsFullScreenElement);
+        c.ProcessFailed += (_, e) => { if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.BrowserProcessExited or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive) Decir("La página se quedó sin memoria o dejó de responder, y se cerró."); };
+        c.NavigationCompleted += async (_, e) => { if (abierta || !e.IsSuccess || cerrado) return; abierta = true; await c.ExecuteScriptAsync("abrir(" + JsonSerializer.Serialize(new { id = pagina.Id, entry = pagina.Principal, files = pagina.Archivos }) + ")"); };
+    }
+    void Decir(string texto) { Cerrar(); Children.Clear(); Children.Add(new Border { Background = B(C.Campo), Padding = new(32), Child = Texto(texto, color: C.Suave, donde: TextAlignment.Center) }); }
+    /// <summary>Vuelve a empezar con otros archivos.</summary>
+    public void Cambiar(EnVisor otra) { pagina = otra; if (!cerrado && web.CoreWebView2 != null) web.CoreWebView2.Navigate($"https://{Sitio}/visor.html"); }
+    public void Cerrar() { if (cerrado) return; cerrado = true; try { web.Close(); } catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidOperationException) { } }
+#if MUESTRA
+    public Task<string> Probar(string js) => web.CoreWebView2.ExecuteScriptAsync(js).AsTask();
+#endif
+
+    /// <summary>Borra las partidas y ajustes que guardan las páginas.</summary>
+    public static async Task<Aviso> BorrarDatos()
+    {
+        var w = new WebView2 { Width = 1, Height = 1, Opacity = 0, IsHitTestVisible = false, IsTabStop = false }; Ventana.Raiz.Children.Add(w);
+        try { await Preparar(w); await w.CoreWebView2.Profile.ClearBrowsingDataAsync(); return new("Datos de las páginas borrados."); }
+        catch (Exception e) { Equipo.Apuntar(e); return new("No se pudieron borrar. Vuelve a intentarlo.", true); }
+        finally { w.Close(); Ventana.Raiz.Children.Remove(w); }
+    }
+
+    /// <summary>La página sobre toda la ventana, con una barra para volver.</summary>
+    public static Visor Abrir(EnVisor p)
+    {
+        var v = new Visor(p); Border flota = null!; Action cerrar = () => { }; var completa = false;
+        var barra = new Grid { Height = 48, Background = B(C.Panel) }; var titulo = Texto(p.Titulo == "" ? "Vista de la página" : p.Titulo, Letra.Fuerte, lineas: 1).Margen(4);
+        var arrastre = new Border { Background = B(Nada), Child = titulo }.Estira(); var salir = BotonIcono(Iconos.Cerrar, "Salir de pantalla completa", () => Todo(false), tamano: 40, color: Windows.UI.Color.FromArgb(255, 255, 255, 255));
+        barra.Children.Add(Fila(4, BotonIcono(Iconos.Atras, "Cerrar la página", () => cerrar()).Margen(8), arrastre, BotonIcono(Iconos.Subir, "Pantalla completa (F11)", () => Todo(true))).Margen(der: Ventana.Botones));
+        flota = new Border { Child = salir, Background = B(Windows.UI.Color.FromArgb(150, 0, 0, 0)), CornerRadius = new(999), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new(10), Visibility = Visibility.Collapsed };
+        SetRow(v, 1); SetRowSpan(flota, 2);
+        var capa = new Grid { Background = B(C.Fondo), RowDefinitions = { new() { Height = GridLength.Auto }, new() }, Children = { barra, v, flota } };
+        void Todo(bool si)
+        {
+            if (completa == si) return; completa = si; Ventana.Completa(si); barra.Visibility = si ? Visibility.Collapsed : Visibility.Visible; flota.Visibility = si ? Visibility.Visible : Visibility.Collapsed;
+        }
+        v.PideTodo += Todo; capa.KeyDown += (_, e) => { if (e.Key == VirtualKey.F11) { e.Handled = true; Todo(!completa); } else if (e.Key == VirtualKey.Escape && completa) { e.Handled = true; Todo(false); } };
+        capa.Loaded += (_, _) => { Ventana.Arrastre(arrastre); if (p.Completa) Todo(true); };
+        cerrar = Capas.Encima(capa, () => { Todo(false); v.Cerrar(); Ventana.Arrastre(null); });
+        return v;
+    }
+}

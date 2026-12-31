@@ -7,7 +7,9 @@ namespace IceGloo;
 public abstract class Observable
 {
     public event Action? Cambio;
-    protected void Avisar() => Cambio?.Invoke();
+    /// <summary>Cuántas veces ha cambiado. Sirve para saber si lo dibujado sigue al día.</summary>
+    public int Veces { get; private set; }
+    protected void Avisar() { Veces++; Cambio?.Invoke(); }
     /// <summary>Guarda el valor y avisa solo si es distinto: así una actualización sin novedades no redibuja nada.</summary>
     protected bool Pon<T>(ref T campo, T valor)
     {

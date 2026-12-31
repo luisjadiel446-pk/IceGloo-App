@@ -1,0 +1,88 @@
+#if MUESTRA
+using System.Runtime.InteropServices.WindowsRuntime;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Automation.Provider;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.Graphics.Imaging;
+using Windows.Storage.Streams;
+
+namespace IceGloo;
+
+/// <summary>Recorre la app con datos inventados, comprueba lo que no se puede probar fuera de Windows y guarda una imagen de cada pantalla.</summary>
+static class Capturas
+{
+    public static Modo Modo = Modo.Portada;
+    static string carpeta = ""; static int fallos; static readonly List<string> dicho = [];
+    static void Bien(bool si, string que) { if (!si) fallos++; dicho.Add((si ? "OK     " : "FALLA  ") + que); }
+    public static async Task Empezar(string[] args)
+    {
+        carpeta = args.FirstOrDefault() ?? "capturas"; Directory.CreateDirectory(carpeta); foreach (var v in Directory.GetFiles(Equipo.Datos is var d && Directory.Exists(d) ? d : carpeta, "fallos.txt")) File.Delete(v);
+        try { await Recorrer(); } catch (Exception e) { fallos++; dicho.Add("FALLA  " + e); }
+        var ruta = Path.Combine(Equipo.Datos, "fallos.txt"); if (File.Exists(ruta)) { fallos++; dicho.Add("FALLA  hubo errores:\n" + File.ReadAllText(ruta)); }
+        File.WriteAllLines(Path.Combine(carpeta, "resultado.txt"), dicho); Environment.Exit(fallos == 0 ? 0 : 1);
+    }
+    static async Task Recorrer()
+    {
+        var servidor = new ServidorFalso { Admin = true }; var falsa = new FuenteFalsa(); var caja = new RecuerdoFalso(); var cx = new Conexion(caja, Equipo.Agente, servidor); var m = new Modelo(new Nube(cx, falsa), caja);
+        Ventana.Abrir(m, caja, new(1280, 820)); await m.Empezar(); await Foto("01-portada");
+        foreach (var (modo, nombre) in new[] { (Modo.Entrar, "02-entrar"), (Modo.Registro, "03-registro") }) { Modo = modo; m.Apariencia = Apariencia.Claro; await Pausa(120); m.Apariencia = Apariencia.Oscuro; await Foto(nombre); }
+        servidor.DosPasos = true; await m.Entrar("ana@correo.com", "x", true); await Foto("04-codigo"); servidor.DosPasos = false; await m.ComprobarCodigo("123456"); await Hasta(() => m.Resumen != null); Bien(m.Fase == Fase.Dentro, "entra con dos pasos"); await Foto("05-inicio", 1200);
+
+        Marco.Ir(Ruta.Studio); await Foto("06-studio", 4500); var editor = Buscar<Editor>().First(); var caja1 = Buscar<TextBox>(editor).First(); var pintado = Buscar<TextBlock>(editor).First(b => b.TextHighlighters.Count > 0);
+        var t = m.Secciones!.Taller; t.Ver("js/juego.js"); await Pausa(300); Bien(pintado.Text == t.Texto, "el editor pinta el archivo abierto"); Encajan(caja1, pintado, "los colores caen sobre las letras");
+        caja1.Select(0, 0); caja1.SelectedText = string.Concat(Enumerable.Repeat("const muy = \"una línea bastante larga para que haga falta desplazarse a los lados y se vea el final\"; // prueba\n", 80)); await Pausa(300); Bien(t.Texto.StartsWith("const muy") && t.Texto.Count(c => c == '\n') > 80, "lo escrito llega al proyecto");
+        caja1.Select(caja1.Text.Length, 0); caja1.Focus(FocusState.Programmatic); Buscar<ScrollViewer>(caja1).First().ChangeView(180, 900, null, true); await Pausa(400); Encajan(caja1, pintado, "siguen encajando al desplazarse"); await Foto("07-editor"); await Hasta(() => t.Estado == Estado.Guardado); Bien(t.Estado == Estado.Guardado, "se guarda solo");
+        t.Ver("index.html"); await Pausa(200); var mia = Buscar<Visor>().FirstOrDefault(); Bien(mia != null, "hay vista en vivo");
+        if (mia != null) { string r = ""; for (var i = 0; i < 40; i++) { await Pausa(250); try { r = await mia.Probar("[document.querySelectorAll('iframe').length,document.getElementById('error').textContent,document.querySelector('iframe')?.getAttribute('sandbox')].join('|')"); } catch (Exception e) { r = e.Message; } if (r.StartsWith("\"1|")) break; } Bien(r.StartsWith("\"1||allow-scripts") && !r.Contains("same-origin"), "la página corre aislada: " + r); await Web(mia, "08-vista-en-vivo"); }
+        var datos = await Visor.BorrarDatos(); Bien(!datos.Error, "se borran los datos de las páginas");
+        Pulsar("Opciones del proyecto"); await Pausa(300); Bien(VisualTreeHelper.GetOpenPopupsForXamlRoot(Ventana.Raiz.XamlRoot).Count > 0, "se abre el menú del proyecto"); foreach (var p in VisualTreeHelper.GetOpenPopupsForXamlRoot(Ventana.Raiz.XamlRoot)) p.IsOpen = false;
+        await Pausa(200); Pulsar("Cambiar de proyecto"); await Foto("09-proyectos"); Bien(Capas.Hay, "se abre un panel"); Capas.CerrarTodas();
+
+        foreach (var (ruta, nombre) in new[] { (Ruta.Termux, "10-termux"), (Ruta.Grupos, "11-grupos"), (Ruta.Store, "13-store"), (Ruta.Chat, "15-chat"), (Ruta.Conectores, "18-conectores"), (Ruta.Colaborar, "20-colaborar"), (Ruta.Biblioteca, "21-biblioteca"), (Ruta.Novedades, "22-novedades"), (Ruta.Planes, "23-planes"), (Ruta.Ajustes, "24-ajustes"), (Ruta.Admin, "25-admin") })
+        {
+            Marco.Ir(ruta); await Foto(nombre);
+            if (ruta == Ruta.Grupos) { m.Secciones.Grupos.Entrar(m.Secciones.Grupos.Todos[0]); await Foto("12-grupo"); Pulsar("Miembros"); await Foto("12-miembros"); }
+            if (ruta == Ruta.Store) { Pulsar("Notas rápidas, Windows"); await Foto("14-ficha"); Capas.CerrarTodas(); }
+            if (ruta == Ruta.Chat) { Pulsar("Tareas"); await Foto("16-tareas"); Pulsar("Memoria"); await Foto("16-memoria"); Pulsar("Equipo"); await Foto("17-equipo"); }
+            if (ruta == Ruta.Conectores) { Pulsar("Claude, App y web"); await Foto("19-guia"); Capas.CerrarTodas(); Pulsar("Añadir una IA"); await Foto("19-anadir"); Capas.CerrarTodas(); }
+            if (ruta == Ruta.Ajustes) { await m.EmpezarDosPasos(); Pulsar("Verificación en dos pasos"); await Foto("24-dos-pasos", 900); }
+        }
+        Marco.Ir(Ruta.Inicio); await Pausa(300); Capas.Preguntar("¿Eliminar «Laberinto»?", "Se borran todos sus archivos y su historial. No se puede deshacer.", "Eliminar", () => { }); await Foto("26-pregunta"); Capas.CerrarTodas();
+        Pulsar("Buscar secciones y proyectos"); await Foto("27-buscar"); Bien(Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(Ventana.Raiz.XamlRoot) is TextBox, "el buscador tiene el cursor"); Capas.CerrarTodas();
+        m.Apariencia = Apariencia.Claro; await Foto("28-inicio-claro", 900); Marco.Ir(Ruta.Studio); await Foto("29-studio-claro", 2500); Marco.Ir(Ruta.Ajustes); await Foto("30-ajustes-claro");
+        m.Apariencia = Apariencia.Oscuro; Ventana.W.AppWindow.Resize(new(780, 700)); Marco.Ir(Ruta.Inicio); await Foto("31-estrecha", 900); Marco.Ir(Ruta.Studio); await Foto("32-estrecha-studio", 900);
+        // Memoria: ir y venir por todas las secciones no debe acumular nada.
+        long Mide() { GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); return GC.GetTotalMemory(true); }
+        async Task Vuelta() { foreach (var r in Enum.GetValues<Ruta>()) { Marco.Ir(r); await Pausa(60); } }
+        await Vuelta(); await Pausa(500); var antes = Mide(); for (var i = 0; i < 6; i++) await Vuelta(); await Pausa(800); var crece = (Mide() - antes) / 1024; Bien(crece < 6000, $"la memoria no crece al navegar (+{crece} KB)");
+        await m.Salir(); await Foto("33-fuera"); Bien(m.Fase == Fase.Fuera && caja.Leer("sesion") == null, "al salir no queda sesión");
+    }
+    static void Encajan(TextBox a, TextBlock b, string que)
+    {
+        var n = Math.Min(a.Text.Length - 1, Math.Max(0, a.SelectionStart - 3)); var ra = a.TransformToVisual(null).TransformBounds(a.GetRectFromCharacterIndex(n, false)); var puntero = b.ContentStart.GetPositionAtOffset(0, Microsoft.UI.Xaml.Documents.LogicalDirection.Forward);
+        // El TextBlock tiene un solo tramo: las posiciones cuentan además su apertura.
+        for (var i = n; i < n + 6; i++) { var p = b.ContentStart.GetPositionAtOffset(i, Microsoft.UI.Xaml.Documents.LogicalDirection.Forward); if (p == null) break; puntero = p; var r = b.TransformToVisual(null).TransformBounds(p.GetCharacterRect(Microsoft.UI.Xaml.Documents.LogicalDirection.Forward)); if (Math.Abs(r.X - ra.X) < 1.5 && Math.Abs(r.Y - ra.Y) < 1.5) { Bien(true, que); return; } }
+        var f = b.TransformToVisual(null).TransformBounds(puntero.GetCharacterRect(Microsoft.UI.Xaml.Documents.LogicalDirection.Forward)); Bien(false, $"{que}: se escribe en {ra.X:0.0},{ra.Y:0.0} (alto {ra.Height:0.0}) y se pinta en {f.X:0.0},{f.Y:0.0} (alto {f.Height:0.0})");
+    }
+    static IEnumerable<T> Buscar<T>(DependencyObject? de = null) where T : DependencyObject { de ??= Ventana.Raiz; for (var i = 0; i < VisualTreeHelper.GetChildrenCount(de); i++) { var h = VisualTreeHelper.GetChild(de, i); if (h is T t) yield return t; foreach (var x in Buscar<T>(h)) yield return x; } }
+    static void Pulsar(string nombre)
+    {
+        var c = Buscar<Control>().LastOrDefault(b => b is Button or ToggleSwitch && AutomationProperties.GetName(b) == nombre); if (c == null) { Bien(false, "no está el botón " + nombre); return; }
+        if (c is ToggleSwitch s) s.IsOn = !s.IsOn; else ((IInvokeProvider)new ButtonAutomationPeer((Button)c).GetPattern(PatternInterface.Invoke)).Invoke();
+    }
+    static Task Pausa(int ms) => Task.Delay(ms);
+    static async Task Hasta(Func<bool> listo) { for (var i = 0; i < 100 && !listo(); i++) await Pausa(50); }
+    static async Task Foto(string nombre, int espera = 550)
+    {
+        await Pausa(espera); var r = new RenderTargetBitmap(); await r.RenderAsync(Ventana.Raiz); var px = (await r.GetPixelsAsync()).ToArray(); uint w = (uint)r.PixelWidth, h = (uint)r.PixelHeight; if (w == 0) { Bien(false, "captura vacía " + nombre); return; }
+        using var s = new InMemoryRandomAccessStream(); var e = await BitmapEncoder.CreateAsync(BitmapEncoder.JpegEncoderId, s, [new("ImageQuality", new BitmapTypedValue(.72f, Windows.Foundation.PropertyType.Single))]);
+        e.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, w, h, 96, 96, px); await e.FlushAsync(); await Escribir(s, nombre);
+    }
+    static async Task Web(Visor v, string nombre) { using var s = new InMemoryRandomAccessStream(); await Buscar<WebView2>(v).First().CoreWebView2.CapturePreviewAsync(Microsoft.Web.WebView2.Core.CoreWebView2CapturePreviewImageFormat.Jpeg, s); await Escribir(s, nombre); }
+    static async Task Escribir(InMemoryRandomAccessStream s, string nombre) { var b = new byte[s.Size]; s.Seek(0); await s.ReadAsync(b.AsBuffer(), (uint)b.Length, InputStreamOptions.None); File.WriteAllBytes(Path.Combine(carpeta, nombre + ".jpg"), b); }
+}
+#endif
