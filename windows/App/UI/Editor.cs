@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
+using Windows.Foundation;
 using Windows.System;
 using Windows.UI;
 using static IceGloo.Tema;
@@ -15,7 +16,7 @@ namespace IceGloo;
 public sealed partial class Editor : Grid
 {
     readonly TextBox caja; readonly TextBlock pintado, numeros; readonly TranslateTransform mover = new(), moverNumeros = new(); readonly Action<string> alCambiar;
-    string nombre = "", actual = ""; int lineas = -1, medidas = -1; ScrollViewer? rollo;
+    string nombre = "", actual = ""; List<int> inicios = [0]; List<Tramo> tramos = []; bool colores, medir; int primera, ultima; ScrollViewer? rollo;
 
     public Editor(Action<string> alCambiar)
     {
@@ -51,22 +52,37 @@ public sealed partial class Editor : Grid
     static ScrollViewer? Buscar(DependencyObject e) { for (var i = 0; i < VisualTreeHelper.GetChildrenCount(e); i++) { var h = VisualTreeHelper.GetChild(e, i); if (h is ScrollViewer s) return s; if (Buscar(h) is { } d) return d; } return null; }
     static string Limpio(string t) => t.Replace("\r\n", "\n").Replace('\r', '\n');
     void AlMover(object? s, ScrollViewerViewChangedEventArgs e) => Colocar();
-    /// <summary>Pone el texto pintado justo encima del que se escribe: donde diga el propio TextBox que está la primera letra.</summary>
+    // Solo se pintan las líneas que se ven y unas cuantas más, ancladas a donde el TextBox dice que está la primera:
+    // los dos controles redondean distinto el alto de línea y en un archivo largo se separarían.
+    const int DeMas = 40;
+    /// <summary>Dónde empieza una línea, sin contar lo desplazado.</summary>
+    Rect Sitio(int linea) => inicios[linea] < actual.Length ? caja.GetRectFromCharacterIndex(inicios[linea], false) : linea == 0 ? new(caja.Padding.Left, caja.Padding.Top, 0, 16) : Debajo(Sitio(linea - 1));
+    static Rect Debajo(Rect r) => new(r.X, r.Y + r.Height, 0, r.Height);
+    int LineaEn(double y) { int a = 0, b = inicios.Count - 1; while (a < b) { var m = (a + b + 1) / 2; if (Sitio(m).Y <= y) a = m; else b = m - 1; } return a; }
     void Colocar()
     {
-        if (!caja.IsLoaded) return;
-        // Los dos controles redondean distinto el alto de línea; en un archivo largo se nota. Se copia el del TextBox.
-        // Con emojis hay líneas más altas que otras y se deja el natural, que en ambos crece igual.
-        if (medidas != lineas && actual.Length > 0)
-        {
-            medidas = lineas; var alto = 0.0;
-            if (lineas > 1 && !actual.Any(char.IsSurrogate)) { var ultima = actual.LastIndexOf('\n'); alto = (caja.GetRectFromCharacterIndex(ultima, true).Y - caja.GetRectFromCharacterIndex(0, false).Y) / (lineas - 2 > 0 ? lineas - 2 : 1); }
-            foreach (var t in new[] { pintado, numeros }) { t.LineStackingStrategy = lineas > 2 && alto > 8 ? LineStackingStrategy.BlockLineHeight : LineStackingStrategy.MaxHeight; t.LineHeight = lineas > 2 && alto > 8 ? alto : 0; }
-        }
-        double x, y; // GetRectFromCharacterIndex no descuenta lo desplazado
-        if (actual.Length > 0) { var r = caja.GetRectFromCharacterIndex(0, false); (x, y) = (r.X - (rollo?.HorizontalOffset ?? 0), r.Y - (rollo?.VerticalOffset ?? 0)); } else (x, y) = (caja.Padding.Left, caja.Padding.Top);
+        if (!caja.IsLoaded || caja.Text.Length != actual.Length) return;
+        double dx = rollo?.HorizontalOffset ?? 0, dy = rollo?.VerticalOffset ?? 0, alto = Math.Max(200, caja.ActualHeight);
+        if (medir || primera > 0 && Sitio(primera).Y > dy || ultima < inicios.Count - 1 && Sitio(ultima).Y < dy + alto) { medir = false; Escribir(Math.Max(0, LineaEn(dy) - DeMas), Math.Min(inicios.Count - 1, LineaEn(dy + alto) + DeMas)); }
+        var r = Sitio(primera); double x = r.X - dx, y = r.Y - dy;
         if (Math.Abs(mover.X - x) > .01) mover.X = x; if (Math.Abs(mover.Y - y) > .01) mover.Y = moverNumeros.Y = y;
     }
+    void Escribir(int desde, int hasta)
+    {
+        primera = desde; ultima = hasta; int a = inicios[desde], b = hasta + 1 < inicios.Count ? inicios[hasta + 1] - 1 : actual.Length;
+        pintado.TextHighlighters.Clear(); pintado.Text = colores ? actual[a..b] : ""; numeros.Text = string.Join('\n', Enumerable.Range(desde + 1, hasta - desde + 1)); numeros.MinWidth = Math.Max(26, inicios.Count.ToString().Length * 8 + 2);
+        foreach (var g in tramos.Where(t => t.Hasta > a && t.Desde < b).GroupBy(t => t.Tinta))
+        {
+            var h = new TextHighlighter { Foreground = B(De(g.Key)), Background = B(Nada) }; foreach (var t in g) { var i = Math.Max(a, t.Desde); h.Ranges.Add(new() { StartIndex = i - a, Length = Math.Min(b, t.Hasta) - i }); }
+            pintado.TextHighlighters.Add(h);
+        }
+        // Con emojis hay líneas más altas que otras: ahí se deja el alto natural.
+        var fin = hasta > desde && inicios[hasta] >= actual.Length ? hasta - 1 : hasta; var linea = fin > desde && !actual.AsSpan(a, b - a).ContainsAnyInRange('\uD800', '\uDFFF') ? (Sitio(fin).Y - Sitio(desde).Y) / (fin - desde) : 0;
+        foreach (var t in new[] { pintado, numeros }) { t.LineStackingStrategy = linea > 8 ? LineStackingStrategy.BlockLineHeight : LineStackingStrategy.MaxHeight; t.LineHeight = linea > 8 ? linea : 0; }
+    }
+#if MUESTRA
+    public int Desde => inicios[primera];
+#endif
     /// <summary>Enseña un archivo. Si es el mismo, conserva dónde estaba el cursor.</summary>
     public void Poner(string archivo, string texto, bool soloLeer)
     {
@@ -79,18 +95,13 @@ public sealed partial class Editor : Grid
     void Pintar()
     {
         // Con tabuladores el ancho no coincide en los dos textos: se enseña el de escribir, sin colores.
-        var colores = actual.Length <= Estudio.MaximoColoreado && !actual.Contains('\t');
+        colores = actual.Length <= Estudio.MaximoColoreado && !actual.Contains('\t');
         caja.Foreground = B(colores ? Nada : C.Texto);
         foreach (var k in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" }) caja.Resources[k] = caja.Foreground;
         caja.Resources["TextControlSelectionHighlightColor"] = caja.SelectionHighlightColor;
-        pintado.TextHighlighters.Clear(); pintado.Text = colores ? actual : "";
-        if (colores) foreach (var g in Estudio.Colorear(actual, nombre).GroupBy(t => t.Tinta))
-            {
-                var h = new TextHighlighter { Foreground = B(De(g.Key)), Background = B(Nada) }; foreach (var t in g) h.Ranges.Add(new() { StartIndex = t.Desde, Length = t.Hasta - t.Desde });
-                pintado.TextHighlighters.Add(h);
-            }
-        var n = actual.AsSpan().Count('\n') + 1; if (n != lineas || actual.Any(char.IsSurrogate)) { lineas = n; medidas = -1; numeros.Text = string.Join('\n', Enumerable.Range(1, n)); }
-        Colocar();
+        tramos = colores ? [.. Estudio.Colorear(actual, nombre)] : []; inicios = [0]; for (var i = actual.IndexOf('\n'); i >= 0; i = actual.IndexOf('\n', i + 1)) inicios.Add(i + 1);
+        // Lo que había se cambia ya, y se vuelve a medir cuando el TextBox haya colocado el texto nuevo.
+        primera = Math.Min(primera, inicios.Count - 1); ultima = Math.Min(Math.Max(ultima, primera + DeMas), inicios.Count - 1); if (caja.IsLoaded && caja.Text.Length == actual.Length) Escribir(primera, ultima); medir = true; caja.InvalidateArrange();
     }
     static Color De(Tinta t) => t switch { Tinta.Comentario => C.Suave, Tinta.Texto => C.Verde, Tinta.Palabra => C.Morado, Tinta.Etiqueta => C.Acento, _ => C.Ambar };
     public void Enfocar() => caja.Focus(FocusState.Programmatic);
