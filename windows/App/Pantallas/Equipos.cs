@@ -22,7 +22,7 @@ public static partial class Pantallas
     {
         var abajo = true; ScrollViewer rollo = null!;
         var zona = new Zona(de, () => mensajes() is not { } l ? Texto("Cargando…", color: C.Suave) : l.Count == 0 ? Vacio(Iconos.Chat, vacio, detalle()) : Columna(14, l)) { MaxWidth = 900, Margin = new(32, 16, 32, 8), VerticalAlignment = VerticalAlignment.Bottom };
-        rollo = Desplazable(zona); rollo.ViewChanged += (_, e) => { if (!e.IsIntermediate) abajo = rollo.VerticalOffset >= rollo.ScrollableHeight - 60; };
+        rollo = Desplazable(new Grid { Children = { zona } }); rollo.ViewChanged += (_, e) => { if (!e.IsIntermediate) abajo = rollo.VerticalOffset >= rollo.ScrollableHeight - 60; };
         void Bajar() { if (abajo) rollo.DispatcherQueue.TryEnqueue(() => rollo.ChangeView(null, rollo.ScrollableHeight, null, true)); }
         zona.SizeChanged += (_, _) => Bajar(); rollo.SizeChanged += (_, _) => Bajar(); return rollo;
     }
@@ -50,7 +50,7 @@ public static partial class Pantallas
     {
         var cual = new Dato<int>(parte); string? Rol() => g.MiRol(x); Miembro[] Gente() => g.De(x);
         var cabeza = new Border { Padding = new(24, 14, 32, 0), Child = new Zona(g, () => Fila(10, BotonIcono(Iconos.Atras, "Ver todos los grupos", g.Salir), Columna(0, Texto(x.Name, Letra.Seccion, lineas: 1), Texto(NombreRol(Rol()), Letra.Etiqueta, C.Suave)).Estira(), Caras(g, [.. Gente().Where(m => m.Status == "active").Select(m => m.UserId)]))) };
-        var parteAlta = Columna(10, new Zona(cual, () => Selector(["Chat", "Proyectos", "Miembros"], cual.V, i => { g.Aviso = null; cual.V = i; })) { MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Stretch }, new Zona(g, () => AvisoLinea(g.Aviso))).Margen(32, 10, 32, 4);
+        var parteAlta = Columna(10, new Zona(cual, () => Selector(["Chat", "Proyectos", "Miembros"], cual.V, i => { g.Aviso = null; cual.V = i; })) { Width = 460, HorizontalAlignment = HorizontalAlignment.Left }, new Zona(g, () => AvisoLinea(g.Aviso))).Margen(32, 10, 32, 4);
         var chat = EnFilas((Conversacion(g, () => g.Mensajes?.Select(m => (UIElement)Burbuja(g.Nombre(m.UserId), Logica.Hora(m.CreatedAt), m.Content, m.UserId == g.Yo, g.Foto(m.UserId))).ToList(), "Aún no hay mensajes", () => "Escribe el primero."), true), (Escribir("Mensaje al grupo", 2000, g, g.Escribir).Vista.Con(e => { e.MaxWidth = 932; }), false));
         var proyectos = EnPagina(new Zona(g, () =>
         {

@@ -49,4 +49,8 @@
     <Content Include="..\..\LICENCIAS.md" Link="LICENCIAS.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <!-- publish no copia el índice de recursos de WinUI, y sin él la app se cierra al abrir. -->
+  <Target Name="CopiarIndice" AfterTargets="Publish">
+    <Copy SourceFiles="$(OutDir)$(AssemblyName).pri" DestinationFolder="$(PublishDir)" />
+  </Target>
 </Project>

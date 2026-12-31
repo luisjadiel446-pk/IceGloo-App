@@ -25,7 +25,9 @@ public static partial class Piezas
     public static TextBlock Texto(string? texto, Letra letra = Letra.Cuerpo, Color? color = null, int lineas = 0, TextAlignment donde = TextAlignment.Left, bool mono = false, bool seleccionable = false)
     {
         var (familia, tamano, alto) = De(letra);
-        var t = new TextBlock { Text = texto ?? "", FontFamily = mono ? Mono : familia, FontSize = tamano, LineHeight = alto, Foreground = B(color ?? C.Texto), TextWrapping = lineas == 1 ? TextWrapping.NoWrap : TextWrapping.Wrap, TextAlignment = donde, IsTextSelectionEnabled = seleccionable, VerticalAlignment = VerticalAlignment.Center };
+        var t = new TextBlock { Text = texto ?? "", FontFamily = mono ? Mono : familia, FontSize = tamano, Foreground = B(color ?? C.Texto), TextWrapping = lineas == 1 ? TextWrapping.NoWrap : TextWrapping.Wrap, TextAlignment = donde, IsTextSelectionEnabled = seleccionable, VerticalAlignment = VerticalAlignment.Center };
+        // Con LineHeight el aire sobrante va debajo de la letra y no queda centrada: en una sola línea se reparte a mano.
+        var aire = Math.Max(0, (alto - tamano * 1.21) / 2); if (lineas != 1) t.LineHeight = alto; if (!mono) t.Padding = new(0, aire, 0, lineas == 1 ? aire : 0);
         if (lineas > 0) { t.MaxLines = lineas; t.TextTrimming = TextTrimming.CharacterEllipsis; }
         if (seleccionable) t.SelectionHighlightColor = B(C.Relleno, .4);
         if (letra is Letra.Titulo or Letra.Portada) AutomationProperties.SetHeadingLevel(t, AutomationHeadingLevel.Level1);
@@ -55,6 +57,7 @@ public static partial class Piezas
         {
             if (h == null) continue;
             g.ColumnDefinitions.Add(new() { Width = h.Tag as string == "estira" ? new(1, GridUnitType.Star) : GridLength.Auto });
+            if (h is StackPanel { VerticalAlignment: VerticalAlignment.Stretch }) h.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(h, i++); g.Children.Add(h);
         }
         return g;

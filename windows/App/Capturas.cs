@@ -35,9 +35,9 @@ static class Capturas
         Marco.Ir(Ruta.Studio); await Foto("06-studio", 4500); var editor = Buscar<Editor>().First(); var caja1 = Buscar<TextBox>(editor).First(); var pintado = Buscar<TextBlock>(editor).First(b => b.TextHighlighters.Count > 0);
         var t = m.Secciones!.Taller; t.Ver("js/juego.js"); await Pausa(300); Bien(pintado.Text == t.Texto, "el editor pinta el archivo abierto"); Encajan(caja1, pintado, "los colores caen sobre las letras");
         caja1.Select(0, 0); caja1.SelectedText = string.Concat(Enumerable.Repeat("const muy = \"una línea bastante larga para que haga falta desplazarse a los lados y se vea el final\"; // prueba\n", 80)); await Pausa(300); Bien(t.Texto.StartsWith("const muy") && t.Texto.Count(c => c == '\n') > 80, "lo escrito llega al proyecto");
-        caja1.Select(caja1.Text.Length, 0); caja1.Focus(FocusState.Programmatic); Buscar<ScrollViewer>(caja1).First().ChangeView(180, 900, null, true); await Pausa(400); Encajan(caja1, pintado, "siguen encajando al desplazarse"); await Foto("07-editor"); await Hasta(() => t.Estado == Estado.Guardado); Bien(t.Estado == Estado.Guardado, "se guarda solo");
+        caja1.Focus(FocusState.Programmatic); caja1.Select(caja1.Text.IndexOf("const", 111 * 60) + 3, 0); Buscar<ScrollViewer>(caja1).First().ChangeView(0, 640, null, true); await Pausa(400); Bien(Buscar<ScrollViewer>(caja1).First().VerticalOffset > 100, "el editor se desplaza"); Encajan(caja1, pintado, "siguen encajando al desplazarse"); await Foto("07-editor"); await Hasta(() => t.Estado == Estado.Guardado); Bien(t.Estado == Estado.Guardado, "se guarda solo");
         t.Ver("index.html"); await Pausa(200); var mia = Buscar<Visor>().FirstOrDefault(); Bien(mia != null, "hay vista en vivo");
-        if (mia != null) { string r = ""; for (var i = 0; i < 40; i++) { await Pausa(250); try { r = await mia.Probar("[document.querySelectorAll('iframe').length,document.getElementById('error').textContent,document.querySelector('iframe')?.getAttribute('sandbox')].join('|')"); } catch (Exception e) { r = e.Message; } if (r.StartsWith("\"1|")) break; } Bien(r.StartsWith("\"1||allow-scripts") && !r.Contains("same-origin"), "la página corre aislada: " + r); await Web(mia, "08-vista-en-vivo"); }
+        if (mia != null) { string r = ""; for (var i = 0; i < 40; i++) { await Pausa(250); try { r = await mia.Probar("[document.querySelectorAll('iframe').length,document.getElementById('error').textContent,document.querySelector('iframe')?.getAttribute('sandbox')].join('|')"); } catch (Exception e) { r = e.Message; } if (r.StartsWith("\"1|")) break; } Bien(r.StartsWith("\"1||allow-scripts") && !r.Contains("same-origin"), "la página corre aislada: " + r); await Pausa(1200); await Web(mia, "08-vista-en-vivo"); await Pantalla("08-studio-real"); }
         var datos = await Visor.BorrarDatos(); Bien(!datos.Error, "se borran los datos de las páginas");
         Pulsar("Opciones del proyecto"); await Pausa(300); Bien(VisualTreeHelper.GetOpenPopupsForXamlRoot(Ventana.Raiz.XamlRoot).Count > 0, "se abre el menú del proyecto"); foreach (var p in VisualTreeHelper.GetOpenPopupsForXamlRoot(Ventana.Raiz.XamlRoot)) p.IsOpen = false;
         await Pausa(200); Pulsar("Cambiar de proyecto"); await Foto("09-proyectos"); Bien(Capas.Hay, "se abre un panel"); Capas.CerrarTodas();
@@ -53,7 +53,7 @@ static class Capturas
         }
         Marco.Ir(Ruta.Inicio); await Pausa(300); Capas.Preguntar("¿Eliminar «Laberinto»?", "Se borran todos sus archivos y su historial. No se puede deshacer.", "Eliminar", () => { }); await Foto("26-pregunta"); Capas.CerrarTodas();
         Pulsar("Buscar secciones y proyectos"); await Foto("27-buscar"); Bien(Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(Ventana.Raiz.XamlRoot) is TextBox, "el buscador tiene el cursor"); Capas.CerrarTodas();
-        m.Apariencia = Apariencia.Claro; await Foto("28-inicio-claro", 900); Marco.Ir(Ruta.Studio); await Foto("29-studio-claro", 2500); Marco.Ir(Ruta.Ajustes); await Foto("30-ajustes-claro");
+        m.Apariencia = Apariencia.Claro; await Foto("28-inicio-claro", 900); Marco.Ir(Ruta.Studio); await Foto("29-studio-claro", 2500); Marco.Ver(new("pieza", new Dictionary<string, string> { ["index.html"] = "<body style='background:#123;color:#fff;font:40px sans-serif'>Hola</body>" }, "index.html", Titulo: "Prueba")); await Pausa(2500); await Pantalla("29-visor-real"); Capas.CerrarTodas(); Marco.Ir(Ruta.Ajustes); await Foto("30-ajustes-claro");
         m.Apariencia = Apariencia.Oscuro; Ventana.W.AppWindow.Resize(new(780, 700)); Marco.Ir(Ruta.Inicio); await Foto("31-estrecha", 900); Marco.Ir(Ruta.Studio); await Foto("32-estrecha-studio", 900);
         // Memoria: ir y venir por todas las secciones no debe acumular nada.
         long Mide() { GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); return GC.GetTotalMemory(true); }
@@ -63,7 +63,7 @@ static class Capturas
     }
     static void Encajan(TextBox a, TextBlock b, string que)
     {
-        var n = Math.Min(a.Text.Length - 1, Math.Max(0, a.SelectionStart - 3)); var ra = a.TransformToVisual(null).TransformBounds(a.GetRectFromCharacterIndex(n, false)); var puntero = b.ContentStart.GetPositionAtOffset(0, Microsoft.UI.Xaml.Documents.LogicalDirection.Forward);
+        var n = Math.Min(a.Text.Length - 1, Math.Max(0, a.SelectionStart - 3)); var s = Buscar<ScrollViewer>(a).First(); var c = a.GetRectFromCharacterIndex(n, false); var ra = a.TransformToVisual(null).TransformBounds(new(c.X - s.HorizontalOffset, c.Y - s.VerticalOffset, c.Width, c.Height)); var puntero = b.ContentStart.GetPositionAtOffset(0, Microsoft.UI.Xaml.Documents.LogicalDirection.Forward);
         // El TextBlock tiene un solo tramo: las posiciones cuentan además su apertura.
         for (var i = n; i < n + 6; i++) { var p = b.ContentStart.GetPositionAtOffset(i, Microsoft.UI.Xaml.Documents.LogicalDirection.Forward); if (p == null) break; puntero = p; var r = b.TransformToVisual(null).TransformBounds(p.GetCharacterRect(Microsoft.UI.Xaml.Documents.LogicalDirection.Forward)); if (Math.Abs(r.X - ra.X) < 1.5 && Math.Abs(r.Y - ra.Y) < 1.5) { Bien(true, que); return; } }
         var f = b.TransformToVisual(null).TransformBounds(puntero.GetCharacterRect(Microsoft.UI.Xaml.Documents.LogicalDirection.Forward)); Bien(false, $"{que}: se escribe en {ra.X:0.0},{ra.Y:0.0} (alto {ra.Height:0.0}) y se pinta en {f.X:0.0},{f.Y:0.0} (alto {f.Height:0.0})");
@@ -82,6 +82,8 @@ static class Capturas
         using var s = new InMemoryRandomAccessStream(); var e = await BitmapEncoder.CreateAsync(BitmapEncoder.JpegEncoderId, s, [new("ImageQuality", new BitmapTypedValue(.72f, Windows.Foundation.PropertyType.Single))]);
         e.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, w, h, 96, 96, px); await e.FlushAsync(); await Escribir(s, nombre);
     }
+    /// <summary>Lo que se ve de verdad, con las páginas incluidas: la hace el flujo de GitHub al ver el archivo.</summary>
+    static async Task Pantalla(string nombre) { var pide = Path.Combine(carpeta, nombre + ".pide"); File.WriteAllText(pide, ""); for (var i = 0; i < 60 && File.Exists(pide); i++) await Pausa(100); }
     static async Task Web(Visor v, string nombre) { using var s = new InMemoryRandomAccessStream(); await Buscar<WebView2>(v).First().CoreWebView2.CapturePreviewAsync(Microsoft.Web.WebView2.Core.CoreWebView2CapturePreviewImageFormat.Jpeg, s); await Escribir(s, nombre); }
     static async Task Escribir(InMemoryRandomAccessStream s, string nombre) { var b = new byte[s.Size]; s.Seek(0); await s.ReadAsync(b.AsBuffer(), (uint)b.Length, InputStreamOptions.None); File.WriteAllBytes(Path.Combine(carpeta, nombre + ".jpg"), b); }
 }

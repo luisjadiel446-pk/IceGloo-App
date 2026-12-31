@@ -55,8 +55,8 @@ public sealed partial class Editor : Grid
     void Colocar()
     {
         if (!caja.IsLoaded) return;
-        double x, y;
-        if (actual.Length > 0) { var r = caja.GetRectFromCharacterIndex(0, false); (x, y) = (r.X, r.Y); } else (x, y) = (caja.Padding.Left, caja.Padding.Top);
+        double x, y; // GetRectFromCharacterIndex no descuenta lo desplazado
+        if (actual.Length > 0) { var r = caja.GetRectFromCharacterIndex(0, false); (x, y) = (r.X - (rollo?.HorizontalOffset ?? 0), r.Y - (rollo?.VerticalOffset ?? 0)); } else (x, y) = (caja.Padding.Left, caja.Padding.Top);
         if (Math.Abs(mover.X - x) > .01) mover.X = x; if (Math.Abs(mover.Y - y) > .01) mover.Y = moverNumeros.Y = y;
     }
     /// <summary>Enseña un archivo. Si es el mismo, conserva dónde estaba el cursor.</summary>

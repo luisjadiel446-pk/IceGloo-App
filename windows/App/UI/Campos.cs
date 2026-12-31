@@ -168,7 +168,8 @@ public static partial class Piezas
             fijo,
             new Zona(s, () => s.Lista ? Columna(12, contenido()) : s.Cargando ? Texto("Cargando…", color: C.Suave) : Boton("Reintentar", () => _ = s.Cargar(), Tono.Borde, Iconos.Recargar).AlInicio())));
     }
-    public static ScrollViewer EnPagina(FrameworkElement dentro, double ancho = 1080) { dentro.MaxWidth = ancho; dentro.Margin = new(32, 26, 32, 40); return Desplazable(dentro); }
+    // El Grid de en medio hace falta: ScrollViewer coloca mal lo que tiene un ancho máximo.
+    public static ScrollViewer EnPagina(FrameworkElement dentro, double ancho = 1080) { dentro.MaxWidth = ancho; dentro.Margin = new(32, 26, 32, 40); return Desplazable(new Grid { Children = { dentro } }); }
     public static ProgressRing Girando(double tamano) => new() { Width = tamano, Height = tamano, MinWidth = 0, MinHeight = 0, IsActive = true, Foreground = B(C.Acento) };
 }
 
@@ -195,7 +196,7 @@ public sealed partial class Zona : Grid
             // Si el teclado estaba en un botón de aquí, sigue en el que ocupa su lugar.
             string? nombre = null; var modo = FocusState.Unfocused;
             if (XamlRoot != null && FocusManager.GetFocusedElement(XamlRoot) is Control c && Dentro(c)) { nombre = AutomationProperties.GetName(c); modo = c.FocusState; }
-            Children.Clear(); if (pintar() is { } nuevo) Children.Add(nuevo);
+            Children.Clear(); var nuevo = pintar(); if (nuevo != null) Children.Add(nuevo); Visibility = nuevo == null ? Visibility.Collapsed : Visibility.Visible; // vacía no ocupa sitio
             if (!string.IsNullOrEmpty(nombre)) { UpdateLayout(); Buscar(this, nombre)?.Focus(modo); }
         }
         finally { sucia = false; }
