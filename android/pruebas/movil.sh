@@ -8,7 +8,10 @@ foto() { adb exec-out screencap -p > "$OUT/$1.png"; }
 mira() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/ui.xml 2>/dev/null | sed 's/></>\n</g' || true; }
 espera() {
   for _ in $(seq 25); do if mira | grep -q -- "$1"; then echo "OK  $2"; return; fi; sleep 2; done
-  foto fallo; echo "FALLA  $2"; exit 1
+  foto fallo; echo "FALLA  $2. En pantalla:"; mira | grep -oE 'package="[^"]*"|(text|content-desc)="[^"]+"' | sort -u | head -30
+  adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" || true
+  adb logcat -d | grep -E "FATAL|ANR in|AndroidRuntime|uiautomator|UiAutomation" | tail -30 || true
+  exit 1
 }
 toca() {
   local caja; caja=$(mira | grep -- "$1" | tail -1 | grep -o 'bounds="[^"]*"' | grep -oE '[0-9]+' | tr '\n' ' ')
