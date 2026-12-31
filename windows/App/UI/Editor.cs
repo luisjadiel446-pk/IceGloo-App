@@ -83,7 +83,6 @@ public sealed partial class Editor : Grid
         baja = numeros.ContentStart.GetCharacterRect(LogicalDirection.Forward) is { Height: > 0 } letra ? letra.Y : 0; // lo que el alto fijo baja la letra
     }
 #if MUESTRA
-    public string Dice { get { var o = ((UIElement)rollo!.Content).TransformToVisual(caja).TransformPoint(default); var p = pintado.ContentStart.GetCharacterRect(LogicalDirection.Forward); return $"origen {o.X:0.00},{o.Y:0.00} rollo {rollo.VerticalOffset:0.00} de {rollo.ExtentHeight:0.00}; línea 0 {Sitio(0)}; línea 1 {Sitio(Math.Min(1, inicios.Count - 1))}; primera {primera} {Sitio(primera)}; alto {pintado.LineHeight:0.000}; letra {p}; mover {mover.X:0.00},{mover.Y:0.00}"; } }
     bool sinColor;
     /// <summary>Enseña la letra del propio TextBox, para comparar dónde cae con la pintada.</summary>
     public void SinColor(bool si) { sinColor = si; Pintar(); }
