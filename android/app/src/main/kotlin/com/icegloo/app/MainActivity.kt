@@ -1,0 +1,126 @@
+package com.icegloo.app
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.icegloo.app.ui.*
+import com.icegloo.app.ui.pantallas.*
+
+class MainActivity : ComponentActivity() {
+    private val modelo by viewModels<Modelo>()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) recibir(intent)
+        setContent {
+            val oscuro = when (modelo.apariencia) { Apariencia.OSCURO -> true; Apariencia.CLARO -> false; Apariencia.SISTEMA -> isSystemInDarkTheme() }
+            LaunchedEffect(oscuro) {
+                val barras = if (oscuro) SystemBarStyle.dark(Color.Transparent.toArgb()) else SystemBarStyle.light(Color.Transparent.toArgb(), Color.Black.copy(alpha = .3f).toArgb())
+                enableEdgeToEdge(barras, barras)
+            }
+            TemaIceGloo(oscuro) {
+                Crossfade(modelo.fase, label = "fase") { fase ->
+                    when (fase) {
+                        Fase.CARGANDO -> Cargando()
+                        Fase.FUERA -> Acceso(remember { AccionesAcceso(modelo::entrar, modelo::entrarConGoogle, modelo::registrar, modelo::recuperar) }, modelo.avisoAcceso, modelo.recordar)
+                        Fase.CODIGO -> PideCodigo(modelo::comprobarCodigo, modelo::salir)
+                        Fase.SIN_RED -> SinRed(modelo::reintentar, modelo::salir)
+                        Fase.DENTRO -> Dentro(modelo)
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); recibir(intent) }
+
+    private fun recibir(intent: Intent?) {
+        // Al reabrir desde «recientes», Android repite el último enlace: su código ya se usó.
+        if (intent?.data?.scheme == "icegloo" && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) modelo.volverDeGoogle(intent.dataString)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Dentro(modelo: Modelo) {
+    val c = LocalColores.current
+    var camino by rememberSaveable { mutableStateOf(listOf(Ruta.INICIO)) }
+    var buscando by remember { mutableStateOf(false) }
+    var avisos by remember { mutableStateOf(false) }
+    val ruta = camino.last()
+    val ir = { destino: Ruta ->
+        buscando = false; avisos = false
+        // Las pestañas de abajo no se acumulan: «atrás» vuelve a Inicio.
+        camino = when { destino == ruta -> camino; destino == Ruta.INICIO -> listOf(destino); destino in PRINCIPALES -> listOf(Ruta.INICIO, destino); else -> (camino - destino) + destino }
+    }
+    BackHandler(camino.size > 1) { camino = camino.dropLast(1) }
+    LaunchedEffect(ruta) { if (ruta == Ruta.AJUSTES) modelo.cargarSeguridad() }
+    Armazon(ruta, modelo.cuenta, modelo.resumen?.let { it.comandos.isNotEmpty() || it.invitaciones > 0 } == true, { camino = camino.dropLast(1) }, { buscando = true }, { avisos = true }, ir) {
+        when {
+            it == Ruta.INICIO -> Inicio(modelo.cuenta, modelo.resumen, modelo.cargando, modelo.fallo, modelo::cargar, ir)
+            it == Ruta.MAS -> Mas(modelo.cuenta, ir)
+            it == Ruta.PLANES -> Planes()
+            it == Ruta.AJUSTES -> Ajustes(modelo.cuenta, modelo.apariencia, modelo)
+            else -> EnCamino(it)
+        }
+    }
+    if (buscando) ModalBottomSheet({ buscando = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.panel) { Buscador(modelo.resumen?.proyectos.orEmpty(), modelo.cuenta?.admin == true, ir) }
+    if (avisos) ModalBottomSheet({ avisos = false }, containerColor = c.panel) { Avisos(modelo.resumen, ir) }
+}
+
+/** Cabecera, contenido y barra inferior. */
+@Composable
+fun Armazon(ruta: Ruta, cuenta: Cuenta?, hayAvisos: Boolean, volver: () -> Unit, buscar: () -> Unit, avisos: () -> Unit, ir: (Ruta) -> Unit, contenido: @Composable (Ruta) -> Unit) {
+    val c = LocalColores.current
+    val principal = ruta in PRINCIPALES
+    Column(Modifier.fillMaxSize().fondoIceGloo(c)) {
+        Column(Modifier.background(c.fondo.copy(alpha = .7f)).statusBarsPadding()) {
+            Row(Modifier.fillMaxWidth().height(60.dp).padding(start = if (principal) 16.dp else 4.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (principal) { Marca(); Spacer(Modifier.width(10.dp)) } else BotonIcono(Iconos.Atras, "Volver", alPulsar = volver)
+                Column(Modifier.weight(1f)) {
+                    Text(if (principal) "IceGloo" else ruta.nombre, color = c.texto, style = Letra.seccion, maxLines = 1)
+                    if (principal) Text("v" + BuildConfig.VERSION_NAME, color = c.suave, style = Letra.etiqueta, maxLines = 1)
+                }
+                BotonIcono(Iconos.Buscar, "Buscar", alPulsar = buscar)
+                BotonIcono(Iconos.Aviso, if (hayAvisos) "Avisos, hay pendientes" else "Avisos", aviso = hayAvisos, alPulsar = avisos)
+                Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { ir(Ruta.AJUSTES) }.semantics { contentDescription = "Tu cuenta" }, Alignment.Center) { Avatar(cuenta?.nombre.orEmpty(), cuenta?.foto, 34.dp) }
+            }
+            Raya()
+        }
+        AnimatedContent(ruta, Modifier.weight(1f).fillMaxWidth(), { (fadeIn() + slideInVertically { it / 24 }) togetherWith fadeOut() }, label = "pantalla") { actual ->
+            Box(Modifier.fillMaxSize().imePadding(), Alignment.TopCenter) { Box(Modifier.widthIn(max = 720.dp)) { contenido(actual) } }
+        }
+        BarraFoco(PRINCIPALES.map { Pestana(it.nombre, it.icono) }, PRINCIPALES.indexOf(ruta).let { if (it < 0) PRINCIPALES.lastIndex else it }) { ir(PRINCIPALES[it]) }
+    }
+}

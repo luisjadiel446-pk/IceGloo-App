@@ -1,0 +1,33 @@
+#!/bin/bash
+# Abre el APK de verdad en un emulador. Uso: movil.sh app.apk carpeta
+set -euo pipefail
+APK="$1"; OUT="$2"; APP=com.icegloo.app.beta
+mkdir -p "$OUT"
+trap 'adb logcat -d > "$OUT/registro.txt" || true' EXIT
+foto() { adb exec-out screencap -p > "$OUT/$1.png"; }
+mira() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/ui.xml 2>/dev/null | sed 's/></>\n</g' || true; }
+espera() {
+  for _ in $(seq 25); do if mira | grep -q -- "$1"; then echo "OK  $2"; return; fi; sleep 2; done
+  foto fallo; echo "FALLA  $2"; exit 1
+}
+toca() {
+  local caja; caja=$(mira | grep -- "$1" | tail -1 | grep -o 'bounds="[^"]*"' | grep -oE '[0-9]+' | tr '\n' ' ')
+  [ -n "$caja" ] || { foto fallo; echo "FALLA  no aparece $1"; exit 1; }
+  set -- $caja; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); sleep 1
+}
+adb install -r "$APK"
+adb shell am start -W -n $APP/com.icegloo.app.MainActivity
+espera "Comenzar gratis" "se abre la portada"; foto 1-portada
+toca "Ya tengo cuenta"
+espera "Bienvenido a IceGloo" "se abre el acceso"
+toca 'content-desc="Correo electrónico"'; adb shell input text "prueba@icegloo.invalid"
+toca 'content-desc="Contraseña"'; adb shell input text "esto-no-existe-123"
+adb shell input keyevent 66
+espera "Revisa el correo" "el servidor responde y se explica el error"; foto 2-acceso
+adb shell am start -W -a android.intent.action.VIEW -d "icegloo://login?code=prueba-1234567890" $APP
+espera "ya no es válido" "un enlace caducado se explica"; foto 3-enlace
+adb shell am start -W -a android.intent.action.VIEW -d "icegloo://login?error=access_denied" $APP
+espera "No se completó" "volver sin código se explica"
+adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 2
+if adb logcat -d | grep -q "FATAL EXCEPTION"; then echo "FALLA  la app se cerró con un error"; exit 1; fi
+echo "OK  sin cierres"

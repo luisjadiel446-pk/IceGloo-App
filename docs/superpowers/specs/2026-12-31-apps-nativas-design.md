@@ -7,7 +7,7 @@ Las apps 2.0.0 muestran la web por dentro. Se rehacen en el lenguaje de cada sis
 
 ## Objetivos
 - Android en Kotlin y Jetpack Compose; Windows en C# y WinUI 3. Android primero.
-- Fondo casi negro, brillo cian, logo del iglú. Tema claro disponible.
+- Fondo casi negro, brillo cian. El icono y el logo son los de la 2.0.0 (el iceberg). Tema claro disponible.
 - Lo que se ve funciona o se dice claramente que no está activo. Nunca cifras inventadas.
 - Sustituyen a la 2.0.0: mismo id `com.icegloo.app`, misma firma, versión 3.0.0.
 

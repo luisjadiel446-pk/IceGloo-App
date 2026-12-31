@@ -18,9 +18,9 @@
 - Cerrar sesión o cambiar de cuenta: no quedan datos de la anterior.
 
 ## Tasks
-- [ ] **1. Lógica.** `logica/*.kt` con pruebas: `correoDeAcceso`, `usuarioValido`, `fuerzaClave`, `mensajeError`, `codigoDeEnlace`, `dispositivo(userAgent)`, `hace`, `tamano`, `precio`.
-- [ ] **2. Base de datos.** Migración: `display_name` y `bio` en `ice_profiles`, `my_sessions()`, `my_storage()`. Prueba en un Postgres vacío: nadie ve sesiones ni espacio ajenos.
-- [ ] **3. Tema y piezas.** Colores claro/oscuro, tarjeta con borde luminoso, número animado, botones, campos, barra con foco.
-- [ ] **4. Datos.** Cliente Supabase y repositorios de cuenta e inicio.
-- [ ] **5. Pantallas.** Portada, acceso, dos pasos, Inicio, Planes, Más, Ajustes. Captura de cada una y revisión visual.
+- [x] **1. Lógica.** `logica/*.kt` con pruebas: `correoDeAcceso`, `usuarioValido`, `fuerzaClave`, `mensajeError`, `codigoDeEnlace`, `dispositivo(userAgent)`, `hace`, `tamano`, `precio`.
+- [x] **2. Base de datos.** Migración: `display_name` y `bio` en `ice_profiles`, `my_sessions()`, `my_storage()`. Prueba en un Postgres vacío: nadie ve sesiones ni espacio ajenos.
+- [x] **3. Tema y piezas.** Colores claro/oscuro, tarjeta con borde luminoso, número animado, botones, campos, barra con foco.
+- [x] **4. Datos.** Cliente Supabase y repositorios de cuenta e inicio.
+- [x] **5. Pantallas.** Portada, acceso, dos pasos, Inicio, Planes, Más, Ajustes. Captura de cada una y revisión visual.
 - [ ] **6. Compilación.** GitHub Actions: pruebas, APK beta y arranque en emulador.
