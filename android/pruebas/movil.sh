@@ -15,6 +15,8 @@ toca() {
   [ -n "$caja" ] || { foto fallo; echo "FALLA  no aparece $1"; exit 1; }
   set -- $caja; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); sleep 1
 }
+# Los avisos de otras apps del emulador taparían la nuestra. Los fallos de IceGloo se buscan al final en el registro.
+adb shell settings put global hide_error_dialogs 1
 adb install -r "$APK"
 adb shell am start -W -n $APP/com.icegloo.app.MainActivity
 espera "Comenzar gratis" "se abre la portada"; foto 1-portada
@@ -29,5 +31,5 @@ espera "ya no es válido" "un enlace caducado se explica"; foto 3-enlace
 adb shell am start -W -a android.intent.action.VIEW -d "icegloo://login?error=access_denied" $APP
 espera "No se completó" "volver sin código se explica"
 adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 2
-if adb logcat -d | grep -q "FATAL EXCEPTION"; then echo "FALLA  la app se cerró con un error"; exit 1; fi
+if adb logcat -d | grep -qE "FATAL EXCEPTION|ANR in $APP"; then echo "FALLA  la app se cerró o se bloqueó"; exit 1; fi
 echo "OK  sin cierres"

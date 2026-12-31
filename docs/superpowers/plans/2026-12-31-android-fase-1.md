@@ -23,4 +23,4 @@
 - [x] **3. Tema y piezas.** Colores claro/oscuro, tarjeta con borde luminoso, número animado, botones, campos, barra con foco.
 - [x] **4. Datos.** Cliente Supabase y repositorios de cuenta e inicio.
 - [x] **5. Pantallas.** Portada, acceso, dos pasos, Inicio, Planes, Más, Ajustes. Captura de cada una y revisión visual.
-- [ ] **6. Compilación.** GitHub Actions: pruebas, APK beta y arranque en emulador.
+- [x] **6. Compilación.** GitHub Actions: pruebas, APK beta y arranque en emulador.
