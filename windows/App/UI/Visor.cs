@@ -74,7 +74,7 @@ public sealed partial class Visor : Grid
         var barra = new Grid { Height = 48, Background = B(C.Panel) }; var titulo = Texto(p.Titulo == "" ? "Vista de la página" : p.Titulo, Letra.Fuerte, lineas: 1).Margen(4);
         var arrastre = new Border { Background = B(Nada), Child = titulo }.Estira(); var salir = BotonIcono(Iconos.Cerrar, "Salir de pantalla completa", () => Todo(false), tamano: 40, color: Windows.UI.Color.FromArgb(255, 255, 255, 255));
         barra.Children.Add(Fila(4, BotonIcono(Iconos.Atras, "Cerrar la página", () => cerrar()).Margen(8), arrastre, BotonIcono(Iconos.Subir, "Pantalla completa (F11)", () => Todo(true))).Margen(der: Ventana.Botones));
-        flota = new Border { Child = salir, Background = B(Windows.UI.Color.FromArgb(150, 0, 0, 0)), CornerRadius = new(999), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new(10), Visibility = Visibility.Collapsed };
+        flota = new Border { Child = salir, Background = B(Windows.UI.Color.FromArgb(150, 0, 0, 0)), CornerRadius = new(20), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new(10), Visibility = Visibility.Collapsed };
         SetRow(v, 1); SetRowSpan(flota, 2);
         var capa = new Grid { Background = B(C.Fondo), RowDefinitions = { new() { Height = GridLength.Auto }, new() }, Children = { barra, v, flota } };
         void Todo(bool si)

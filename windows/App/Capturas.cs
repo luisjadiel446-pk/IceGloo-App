@@ -30,7 +30,7 @@ static class Capturas
         var servidor = new ServidorFalso { Admin = true }; var falsa = new FuenteFalsa(); var caja = new RecuerdoFalso(); var cx = new Conexion(caja, Equipo.Agente, servidor); var m = new Modelo(new Nube(cx, falsa), caja);
         Ventana.Abrir(m, caja, new(1280, 820)); await m.Empezar(); await Foto("01-portada");
         foreach (var (modo, nombre) in new[] { (Modo.Entrar, "02-entrar"), (Modo.Registro, "03-registro") }) { Modo = modo; m.Apariencia = Apariencia.Claro; await Pausa(120); m.Apariencia = Apariencia.Oscuro; await Foto(nombre); }
-        servidor.DosPasos = true; await m.Entrar("ana@correo.com", "x", true); await Foto("04-codigo"); servidor.DosPasos = false; await m.ComprobarCodigo("123456"); await Hasta(() => m.Resumen != null); Bien(m.Fase == Fase.Dentro, "entra con dos pasos"); await Foto("05-inicio", 1200);
+        servidor.DosPasos = true; await m.Entrar("ana@correo.com", "x", true); await Foto("04-codigo"); await m.ComprobarCodigo("123456"); servidor.DosPasos = false; await Hasta(() => m.Resumen != null); Bien(m.Fase == Fase.Dentro, "entra con dos pasos"); await Foto("05-inicio", 1200);
 
         Marco.Ir(Ruta.Studio); await Foto("06-studio", 4500); var editor = Buscar<Editor>().First(); var caja1 = Buscar<TextBox>(editor).First(); var pintado = Buscar<TextBlock>(editor).First(b => b.TextHighlighters.Count > 0);
         var t = m.Secciones!.Taller; t.Ver("js/juego.js"); await Pausa(300); Bien(pintado.Text == t.Texto, "el editor pinta el archivo abierto"); Encajan(caja1, pintado, "los colores caen sobre las letras");

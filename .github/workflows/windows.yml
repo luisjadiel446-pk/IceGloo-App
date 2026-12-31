@@ -59,6 +59,8 @@ jobs:
         run: dotnet build windows/App -c Release -p:Muestra=true -o windows/salida/muestra -v q --nologo
       - name: Recorrer todas las pantallas
         run: |
+          # La pantalla del servidor es de 1024 × 768 y la app se diseña para una normal.
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction SilentlyContinue
           $p = Start-Process windows/salida/muestra/IceGloo.exe -ArgumentList "$env:RUNNER_TEMP\capturas" -PassThru
           if (!$p.WaitForExit(240000)) { $p.Kill() }
           Get-Content "$env:RUNNER_TEMP/capturas/resultado.txt" -ErrorAction SilentlyContinue

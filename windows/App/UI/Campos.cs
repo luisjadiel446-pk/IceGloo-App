@@ -67,8 +67,8 @@ public static partial class Piezas
         for (var i = 0; i < opciones.Count; i++)
         {
             var n = i; var si = i == elegida;
-            var b = Pulsable(new Border { Child = Texto(opciones[i], Letra.Menor, si ? C.Acento : C.Suave, 1), Padding = new(16, 7, 16, 8), CornerRadius = new(999), Background = B(si ? Tema.Con(C.Relleno, .16) : C.Panel), BorderBrush = B(si ? Tema.Con(C.Acento, .7) : C.Linea), BorderThickness = new(1) }, opciones[i], () => alElegir(n), encoge: true);
-            b.CornerRadius = new(999); if (si) AutomationProperties.SetItemStatus(b, "Elegido"); f.Children.Add(b);
+            var b = Pulsable(new Border { Child = Texto(opciones[i], Letra.Menor, si ? C.Acento : C.Suave, 1), Padding = new(16, 7, 16, 8), CornerRadius = new(17), Background = B(si ? Tema.Con(C.Relleno, .16) : C.Panel), BorderBrush = B(si ? Tema.Con(C.Acento, .7) : C.Linea), BorderThickness = new(1) }, opciones[i], () => alElegir(n), encoge: true);
+            b.CornerRadius = new(17); if (si) AutomationProperties.SetItemStatus(b, "Elegido"); f.Children.Add(b);
         }
         return f;
     }

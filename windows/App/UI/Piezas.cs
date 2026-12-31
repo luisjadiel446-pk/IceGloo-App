@@ -19,7 +19,7 @@ public enum Tono { Principal, Borde, Peligro }
 /// <summary>Las piezas con las que se arman todas las pantallas.</summary>
 public static partial class Piezas
 {
-    static readonly CornerRadius Redondo = new(14), RedondoMenor = new(10), Circulo = new(999);
+    static readonly CornerRadius Redondo = new(14), RedondoMenor = new(10), Circulo = new(3);
 
     // ---- Texto y colocación ----
     public static TextBlock Texto(string? texto, Letra letra = Letra.Cuerpo, Color? color = null, int lineas = 0, TextAlignment donde = TextAlignment.Left, bool mono = false, bool seleccionable = false)
@@ -186,7 +186,7 @@ public static partial class Piezas
     public static Border Chapa(string texto, Color? color = null)
     {
         var c = color ?? C.Acento;
-        return new Border { Child = Texto(texto, Letra.Etiqueta, c, 1), Background = B(c, .12), BorderBrush = B(c, .45), BorderThickness = new(1), CornerRadius = Circulo, Padding = new(9, 2, 9, 3), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
+        return new Border { Child = Texto(texto, Letra.Etiqueta, c, 1), Background = B(c, .12), BorderBrush = B(c, .45), BorderThickness = new(1), CornerRadius = new(11), Padding = new(9, 2, 9, 3), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
     }
     public static FrameworkElement? AvisoLinea(Aviso? a)
     {
@@ -199,7 +199,7 @@ public static partial class Piezas
     public static FrameworkElement Avatar(string? nombre, string? foto, double tamano = 36)
     {
         var letra = string.IsNullOrWhiteSpace(nombre) ? "?" : nombre.Trim()[..1].ToUpperInvariant();
-        var g = new Grid { Width = tamano, Height = tamano, VerticalAlignment = VerticalAlignment.Center, Children = { new Border { Background = B(C.Relleno, .18), BorderBrush = B(C.Acento, .7), BorderThickness = new(1.5), CornerRadius = Circulo, Child = Texto(letra, tamano > 60 ? Letra.Cifra : Letra.Fuerte, C.Acento, 1).AlCentro() } } };
+        var g = new Grid { Width = tamano, Height = tamano, VerticalAlignment = VerticalAlignment.Center, Children = { new Border { Background = B(C.Relleno, .18), BorderBrush = B(C.Acento, .7), BorderThickness = new(1.5), CornerRadius = new(tamano / 2), Child = Texto(letra, tamano > 60 ? Letra.Cifra : Letra.Fuerte, C.Acento, 1).AlCentro() } } };
         if (foto != null) g.Children.Add(new Ellipse { Fill = new ImageBrush { ImageSource = new BitmapImage(new(foto)) { DecodePixelWidth = (int)(tamano * 2) }, Stretch = Stretch.UniformToFill } });
         AutomationProperties.SetAccessibilityView(g, AccessibilityView.Raw);
         return g;

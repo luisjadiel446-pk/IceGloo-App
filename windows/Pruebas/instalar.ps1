@@ -13,9 +13,9 @@ Check ($p.ExitCode -eq 0) "se instala"
 Check (Test-Path $exe) "existe el programa ($([int]((Get-ChildItem $dir -Recurse | Measure-Object Length -Sum).Sum / 1MB)) MB instalado)"
 
 $reloj = [Diagnostics.Stopwatch]::StartNew(); $primera = Start-Process $exe -PassThru
-while (!$primera.MainWindowHandle -and $reloj.Elapsed.TotalSeconds -lt 40 -and !$primera.HasExited) { Start-Sleep -Milliseconds 50; $primera.Refresh() }
-if ($primera.HasExited -or !$primera.MainWindowHandle) { Get-WinEvent -FilterHashtable @{LogName = "Application"; Level = 2 } -MaxEvents 4 -ErrorAction SilentlyContinue | Format-List Message }
-Check ($primera.MainWindowHandle -and !$primera.HasExited) "se abre la ventana en $([int]$reloj.ElapsedMilliseconds) ms"
+while ($primera.MainWindowHandle -eq 0 -and $reloj.Elapsed.TotalSeconds -lt 40 -and !$primera.HasExited) { Start-Sleep -Milliseconds 50; $primera.Refresh() }
+if ($primera.HasExited -or $primera.MainWindowHandle -eq 0) { "Código de salida: $($primera.ExitCode)"; Get-ChildItem $dir -Filter *.pri | Select-Object Name, Length | Format-Table; if (Test-Path "$datos\fallos.txt") { Get-Content "$datos\fallos.txt" -Raw }; Get-WinEvent -FilterHashtable @{LogName = "Application"; Level = 2 } -MaxEvents 4 -ErrorAction SilentlyContinue | Format-List Message }
+Check ($primera.MainWindowHandle -ne 0 -and !$primera.HasExited) "se abre la ventana en $([int]$reloj.ElapsedMilliseconds) ms"
 Start-Sleep 6
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $img = New-Object Drawing.Bitmap $b.Width, $b.Height; [Drawing.Graphics]::FromImage($img).CopyFromScreen(0, 0, 0, 0, $b.Size); $img.Save("$Out\90-instalada.jpg", [Drawing.Imaging.ImageFormat]::Jpeg)

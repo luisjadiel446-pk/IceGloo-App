@@ -57,7 +57,7 @@ public static class Acceso
     static Grid Formulario(Modelo m, Modo modo, Action<Modo> ir, Func<string> leerCorreo, Action<string> ponerCorreo)
     {
         Marcha tarea = new(), google = new(); Campo correo = null!, usuario = null!, clave = null!;
-        var mantener = new CheckBox { Content = Texto("Mantener sesión", Letra.Menor), IsChecked = m.Recordar, MinWidth = 0, VerticalAlignment = VerticalAlignment.Center }.Nombrar("Mantener sesión");
+        var mantener = new CheckBox { Content = Texto("Mantener sesión", Letra.Menor), IsChecked = m.Recordar, MinWidth = 0, CornerRadius = new(5), VerticalAlignment = VerticalAlignment.Center }.Nombrar("Mantener sesión");
         void Enviar()
         {
             google.Aviso = null; tarea.Lanzar(() => modo switch { Modo.Registro => m.Registrar(correo.Valor, usuario.Valor.Trim().ToLowerInvariant(), clave.Valor), Modo.Recuperar => m.Recuperar(correo.Valor), _ => m.Entrar(correo.Valor, clave.Valor, mantener.IsChecked == true) });

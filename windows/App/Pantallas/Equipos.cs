@@ -14,7 +14,7 @@ public static partial class Pantallas
     static FrameworkElement Caras(Grupos g, IReadOnlyCollection<string> ids)
     {
         var f = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        foreach (var id in ids.Take(4)) f.Children.Add(new Border { Child = Avatar(g.Nombre(id), g.Foto(id), 30), Background = B(C.Panel), CornerRadius = new(999), Padding = new(1.5), Margin = new(f.Children.Count == 0 ? 0 : -9, 0, 0, 0) });
+        foreach (var id in ids.Take(4)) f.Children.Add(new Border { Child = Avatar(g.Nombre(id), g.Foto(id), 30), Background = B(C.Panel), CornerRadius = new(16.5), Padding = new(1.5), Margin = new(f.Children.Count == 0 ? 0 : -9, 0, 0, 0) });
         if (ids.Count > 4) f.Children.Add(Texto("+" + (ids.Count - 4), Letra.Etiqueta, C.Suave).Margen(6)); return f;
     }
     /// <summary>Mensajes pegados abajo mientras no se suba a leer.</summary>

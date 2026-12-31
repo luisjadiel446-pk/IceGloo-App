@@ -64,7 +64,7 @@ public sealed partial class Marco : Grid
             return Columna(0, visibles.Select(x =>
             {
                 var si = x.Ruta == ruta.V; var color = si ? C.Acento : C.Suave; var cuenta = x.Ruta == Ruta.Termux ? m.Resumen?.Comandos.Length ?? 0 : x.Ruta == Ruta.Grupos ? m.Resumen?.Invitaciones ?? 0 : 0;
-                var globo = cuenta == 0 ? null : new Border { Child = Texto(cuenta.ToString(), Letra.Etiqueta, C.SobreRelleno, 1), Background = B(C.Relleno), CornerRadius = new(999), Padding = new(7, 0, 7, 1), VerticalAlignment = VerticalAlignment.Center };
+                var globo = cuenta == 0 ? null : new Border { Child = Texto(cuenta.ToString(), Letra.Etiqueta, C.SobreRelleno, 1), Background = B(C.Relleno), CornerRadius = new(9), Padding = new(7, 0, 7, 1), VerticalAlignment = VerticalAlignment.Center };
                 var dentro = estrecho.V ? (FrameworkElement)new Grid { Children = { Icono(x.Icono, 20, color).AlCentro() } } : Fila(12, Icono(x.Icono, 19, color), Texto(x.Nombre, si ? Letra.Fuerte : Letra.Cuerpo, si ? C.Texto : C.Suave, 1).Estira(), globo).Margen(12, 0, 10);
                 var b = Pulsable(dentro, x.Nombre + (cuenta > 0 ? $", {cuenta} pendientes" : ""), () => Ir(x.Ruta), encima: Tema.Con(C.Texto, .05)); b.Height = Alto - 4; b.Margin = new(10, 2, 10, 2); b.HorizontalAlignment = HorizontalAlignment.Stretch;
                 if (si) AutomationProperties.SetItemStatus(b, "Sección abierta"); if (estrecho.V) ToolTipService.SetToolTip(b, x.Nombre); return b;
@@ -80,7 +80,7 @@ public sealed partial class Marco : Grid
         var titulo = new Zona(ruta, () => Texto(Sitios.First(x => x.Ruta == ruta.V).Nombre, Letra.Seccion, lineas: 1).Margen(32)); var tira = new Border { Child = titulo, Background = B(Nada) }.Estira(); tira.Loaded += (_, _) => Ventana.Arrastre(tira, true);
         var buscar = Pulsable(Caja(Fila(9, Icono(Iconos.Buscar, 16, C.Suave), Texto("Buscar", Letra.Menor, C.Suave, 1).Estira(), Texto("Ctrl K", Letra.Etiqueta, C.Suave, 1)), C.Campo, borde: C.Linea).Con(b => b.Padding = new(12, 0, 10, 0)), "Buscar secciones y proyectos", Buscar); buscar.Height = 36; buscar.Width = 220; buscar.VerticalAlignment = VerticalAlignment.Center;
         var avisos = new Zona(m, () => BotonIcono(Iconos.Aviso, "Avisos", Avisos, m.Resumen is { } r && r.Comandos.Length + r.Invitaciones > 0));
-        var cara = new Zona(m, () => { var b = Pulsable(Avatar(m.Cuenta?.Nombre, m.Cuenta?.Foto, 32), "Tu cuenta", () => Ir(Ruta.Ajustes)); b.CornerRadius = new(999); b.VerticalAlignment = VerticalAlignment.Center; ToolTipService.SetToolTip(b, m.Cuenta?.Nombre ?? "Tu cuenta"); return b; });
+        var cara = new Zona(m, () => { var b = Pulsable(Avatar(m.Cuenta?.Nombre, m.Cuenta?.Foto, 32), "Tu cuenta", () => Ir(Ruta.Ajustes)); b.CornerRadius = new(16); b.VerticalAlignment = VerticalAlignment.Center; ToolTipService.SetToolTip(b, m.Cuenta?.Nombre ?? "Tu cuenta"); return b; });
         return new Border { Child = Fila(10, tira, buscar, avisos, cara).Margen(der: Ventana.Botones + 6), BorderBrush = B(C.Linea), BorderThickness = new(0, 0, 0, 1) };
     }
     /// <summary>Avisos de verdad: comandos que esperan permiso e invitaciones a grupos.</summary>
