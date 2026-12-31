@@ -42,7 +42,7 @@ Creador / Solo $0, Equipo / Agencia $39, Dev / IA Power User $89 al mes con pago
 2. Studio, Store y Biblioteca.
 3. Grupos, Chat IA, Colaborar, Termux y Conectores.
 4. Administración. Exigir los dos pasos en la base de datos queda en `supabase/pendiente/` hasta que la web pida el código.
-5. Windows. (Las fases 1 a 4 están hechas.)
+5. Windows. Hecha en beta: C# y WinUI 3, con el núcleo separado para poder probarlo sin Windows.
 
 Hasta tener todas las secciones, las pruebas salen como **IceGloo Beta** (`com.icegloo.app.beta`), instalable junto a la 2.0.0. La sustitución llega con la 3.0.0 completa.
 

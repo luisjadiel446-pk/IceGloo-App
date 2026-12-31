@@ -5,9 +5,8 @@ Las apps nativas de IceGloo. Usan la misma cuenta y los mismos datos que la [web
 | Carpeta | Qué contiene |
 | --- | --- |
 | `android/` | App de Android: Kotlin y Jetpack Compose. |
+| `windows/` | App de Windows: C# y WinUI 3. |
 | `docs/` | Diseño aprobado y planes de trabajo. |
-
-Windows (C# y WinUI 3) se añadirá en `windows/`.
 
 ## Android por dentro
 
@@ -29,6 +28,29 @@ cd android
 ```
 
 La versión se cambia en `android/app/build.gradle.kts`. GitHub compila cada cambio y lo prueba en Android 8 y 15.
+
+## Windows por dentro
+
+En `windows`:
+
+- `Nucleo/`: todo lo que no es ventana. Reglas (`Logica.cs`, `Estudio.cs`), conexión propia con Supabase (`Conexion.cs`, `FuenteNube.cs`), cuenta (`Modelo.cs`) y estado de cada sección (`Taller.cs`, `Otras.cs`).
+- `App/UI/Tema.cs`: **colores y letra. Para cambiar el aspecto, empieza aquí.**
+- `App/UI/`: piezas, campos, paneles, editor de código y visor de páginas.
+- `App/Pantallas/`: las pantallas. La barra lateral y las secciones están en `Marco.cs`.
+- `App/Assets/visor/`: los mismos archivos que en Android. **No añadas `allow-same-origin`.**
+- `Pruebas/`: pruebas del núcleo, que corren en cualquier sistema, y de instalación.
+- `Muestra/`: datos inventados para las pruebas y las capturas. No entran en la app.
+
+```sh
+cd windows
+dotnet test Pruebas                                    # en Windows, Linux o Mac
+dotnet build App -t:Compile -p:Comprobar=true          # comprueba el código sin tener Windows
+dotnet run --project App                               # solo en Windows
+```
+
+GitHub crea el instalador con cada cambio, lo instala, lo abre y lo desinstala, y recorre todas las pantallas. La versión se cambia en `App/IceGloo.csproj`, `App/Equipo.cs` e `instalador.iss`.
+
+La beta se instala como «IceGloo Beta», al lado de la 2.0.0. La sesión se guarda cifrada con la cuenta de Windows. El instalador no lleva firma de pago, así que Windows puede avisar de que no conoce al editor.
 
 ## Base de datos
 
