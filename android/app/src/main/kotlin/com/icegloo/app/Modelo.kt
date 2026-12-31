@@ -56,7 +56,7 @@ class Modelo(app: Application) : AndroidViewModel(app), AccionesCuenta {
     var cargando by mutableStateOf(false); private set
     /** Fallo al cargar Inicio o la cuenta. */
     var fallo by mutableStateOf<String?>(null); private set
-    var avisoAcceso by mutableStateOf<Aviso?>(null)
+    var avisoAcceso by mutableStateOf<Aviso?>(null); private set
     var apariencia by mutableStateOf(runCatching { Apariencia.valueOf(ajustes.getString("tema", null)!!) }.getOrDefault(Apariencia.OSCURO)); private set
     val recordar get() = nube.recordar
 
@@ -128,12 +128,14 @@ class Modelo(app: Application) : AndroidViewModel(app), AccionesCuenta {
 
     // ---- Acceso ----
     suspend fun entrar(texto: String, clave: String, recordar: Boolean): Aviso {
+        avisoAcceso = null
         val correo = correoDeAcceso(texto) ?: return mal("Escribe un correo válido.")
         if (clave.isEmpty()) return mal("Escribe tu contraseña.")
         nube.recordar = recordar
         return intenta(Accion.ENTRAR) { nube.entrar(correo, clave); Aviso("Acceso confirmado.") }
     }
     suspend fun entrarConGoogle(recordar: Boolean): Aviso {
+        avisoAcceso = null
         nube.recordar = recordar
         return intenta { nube.entrarConGoogle(); Aviso("Termina de entrar en el navegador. Volverás aquí solo.") }
     }
@@ -148,6 +150,7 @@ class Modelo(app: Application) : AndroidViewModel(app), AccionesCuenta {
         }
     }
     suspend fun registrar(correo: String, usuario: String, clave: String): Aviso {
+        avisoAcceso = null
         if (!correoValido(correo.trim())) return mal("Escribe un correo válido.")
         if (!usuarioValido(usuario)) return mal("El nombre de usuario lleva de 3 a 20 letras minúsculas, números, punto o guion bajo.")
         if (clave.length < CLAVE_MINIMA) return mal("La contraseña necesita $CLAVE_MINIMA caracteres o más.")
@@ -158,6 +161,7 @@ class Modelo(app: Application) : AndroidViewModel(app), AccionesCuenta {
         }
     }
     suspend fun recuperar(correo: String): Aviso {
+        avisoAcceso = null
         if (!correoValido(correo.trim())) return mal("Escribe un correo válido.")
         return intenta { nube.recuperar(correo.trim()); Aviso("Si el correo tiene cuenta, te llegará un enlace para cambiar la contraseña.") }
     }

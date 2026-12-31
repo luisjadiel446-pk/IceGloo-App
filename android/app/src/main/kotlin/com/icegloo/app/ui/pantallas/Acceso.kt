@@ -94,6 +94,8 @@ private fun Formulario(modo: Modo, ir: (Modo) -> Unit, acciones: AccionesAcceso,
     var recordar by rememberSaveable { mutableStateOf(recordarInicial) }
     val tarea = rememberTarea()
     val google = rememberTarea()
+    // Lo último que pasa es lo que se enseña.
+    LaunchedEffect(avisoExterno) { if (avisoExterno != null) { tarea.aviso = null; google.aviso = null } }
     val enviar = {
         google.aviso = null
         tarea.lanzar {

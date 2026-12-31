@@ -3,6 +3,9 @@ package com.icegloo.app
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -75,6 +78,15 @@ class PantallasTest {
         regla.waitForIdle()
         regla.onNodeWithContentDescription("49").assertExists()
         assertEquals(3, regla.onAllNodesWithText("Próximamente").fetchSemanticsNodes().size)
+    }
+    @Test fun `el aviso al volver de Google sustituye al del intento anterior`() {
+        var externo by mutableStateOf<Aviso?>(null)
+        regla.setContent { TemaIceGloo(true) { Acceso(AccionesAcceso({ _, _, _ -> Aviso("Fallo de antes", true) }, { bien() }, { _, _, _ -> bien() }, { bien() }), externo, true, Modo.ENTRAR) } }
+        regla.onNodeWithText("Entrar a mi espacio").performClick()
+        regla.onNodeWithText("Fallo de antes").assertExists()
+        externo = Aviso("No se completó", true)
+        regla.waitForIdle()
+        regla.onNodeWithText("No se completó").assertExists()
     }
     @Test fun `una cuenta de Google sin clave no la pide y una de administracion no cambia el acceso`() {
         foto("7-ajustes-google") { Ajustes(cuenta.copy(tieneClave = false), Apariencia.OSCURO, nada) }
