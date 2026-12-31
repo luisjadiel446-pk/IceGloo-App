@@ -7,3 +7,8 @@ local.properties
 *.apk
 bin/
 obj/
+
+# Windows
+windows/**/bin/
+windows/**/obj/
+windows/salida/

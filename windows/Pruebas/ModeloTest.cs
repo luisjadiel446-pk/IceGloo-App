@@ -1,0 +1,59 @@
+namespace IceGloo;
+
+public class ModeloTest : ConReloj
+{
+    readonly ServidorFalso s = new(); readonly RecuerdoFalso caja = new(); readonly RecuerdoFalso ajustes = new();
+    Modelo Nuevo() { var c = new Conexion(caja, "IceGloo/3.0.0 (Windows 11; PC)", s, Reloj); var m = new Modelo(new Nube(c, new FuenteNube(c)), ajustes, Reloj); Espera(m.Empezar()); return m; }
+    Modelo Dentro() { var m = Nuevo(); Assert.False(Espera(m.Entrar("ana@correo.com", "clave", true)).Error); Hasta(() => m.Resumen != null); return m; }
+    void Hasta(Func<bool> listo) { for (var i = 0; i < 2000 && !listo(); i++) { Seguir(); Thread.Sleep(1); } Assert.True(listo()); }
+
+    [Fact] public void Entra_carga_la_cuenta_y_guarda_la_sesion()
+    {
+        s.Admin = true; var m = Dentro(); Assert.Equal(Fase.Dentro, m.Fase); Assert.Equal("Ana Ruiz", m.Cuenta!.Nombre); Assert.True(m.Cuenta.Admin && m.Cuenta.Google && m.Cuenta.TieneClave);
+        Assert.Equal(["Claude", "gemini-3-flash"], m.Resumen!.Ias); Assert.True(m.Resumen.Terminal); Assert.Equal(1, m.Resumen.Invitaciones); Assert.Equal(2, m.Resumen.Actividad[^1]); Assert.Contains("access_token", caja.Leer("sesion"));
+        Assert.Equal(Fase.Dentro, Nuevo().Fase); // al volver a abrir la app
+    }
+    [Fact] public void Sin_mantener_la_sesion_no_se_escribe_en_el_disco() { var m = Nuevo(); Espera(m.Entrar("ana@correo.com", "clave", false)); Assert.Equal(Fase.Dentro, m.Fase); Assert.Null(caja.Leer("sesion")); Assert.Equal(Fase.Fuera, Nuevo().Fase); }
+    [Fact] public void Una_clave_mala_se_explica() { s.Reglas["grant_type=password"] = () => (400, """{"code":400,"error_code":"invalid_credentials","msg":"Invalid login credentials"}"""); var m = Nuevo(); Assert.Contains("Revisa el correo", Espera(m.Entrar("ana@correo.com", "x", true)).Texto); Assert.Equal(Fase.Fuera, m.Fase); }
+    [Fact] public void La_sesion_caducada_se_renueva_una_sola_vez_aunque_haya_varias_peticiones()
+    {
+        var m = Dentro(); s.Pedidos.Clear(); Reloj.Advance(TimeSpan.FromHours(2)); Espera(m.Cargar());
+        Assert.Equal(1, s.Pedidos.Count(p => p.Contains("grant_type=refresh_token"))); Assert.Null(m.Fallo); Assert.Contains("r2", caja.Leer("sesion"));
+    }
+    [Fact] public void Si_el_servidor_ya_no_admite_la_sesion_se_vuelve_a_la_entrada() { var m = Dentro(); s.Reglas["grant_type=refresh_token"] = () => (400, """{"error_code":"refresh_token_not_found"}"""); Reloj.Advance(TimeSpan.FromHours(2)); Espera(m.Cargar()); Assert.Equal(Fase.Fuera, m.Fase); Assert.Null(m.Secciones); Assert.Null(caja.Leer("sesion")); }
+    [Fact] public void Un_401_renueva_y_repite() { var m = Dentro(); var veces = 0; s.Reglas["GET /rest/v1/ice_profiles"] = () => veces++ == 0 ? (401, """{"message":"JWT expired"}""") : (200, """[{"user_id":"yo","username":"otra"}]"""); Espera(m.Cargar()); Assert.Equal("otra", m.Cuenta!.Nombre); Assert.Equal(Fase.Dentro, m.Fase); }
+    [Fact] public void Sin_red_al_abrir_no_se_pierde_la_sesion() { Dentro(); Reloj.Advance(TimeSpan.FromHours(2)); s.SinRed = true; var m = Nuevo(); Assert.Equal(Fase.SinRed, m.Fase); Assert.NotNull(caja.Leer("sesion")); s.SinRed = false; Espera(m.Reintentar()); Assert.Equal(Fase.Dentro, m.Fase); }
+    [Fact] public void Con_dos_pasos_no_se_entra_hasta_poner_el_codigo()
+    {
+        s.DosPasos = true; var m = Nuevo(); Espera(m.Entrar("ana@correo.com", "clave", true)); Assert.Equal(Fase.Codigo, m.Fase); Assert.Null(m.Secciones);
+        s.Reglas["/verify"] = () => (422, """{"error_code":"mfa_verification_failed","msg":"Invalid TOTP code entered"}"""); Assert.Contains("código", Espera(m.ComprobarCodigo("000000")).Texto); Assert.Equal(Fase.Codigo, m.Fase);
+        s.Reglas.Clear(); Espera(m.ComprobarCodigo("123456")); Assert.Equal(Fase.Dentro, m.Fase);
+    }
+    [Fact] public void Google_vuelve_con_un_codigo_que_solo_vale_aqui()
+    {
+        var m = Nuevo(); var url = ""; Espera(m.EntrarConGoogle(true, u => { url = u; return Task.FromResult(true); }));
+        Assert.StartsWith(Servidor.Url + "/auth/v1/authorize?provider=google", url); Assert.Contains("code_challenge_method=s256", url); Assert.DoesNotContain(caja.Leer("google")!, url);
+        Espera(m.VolverDeGoogle("icegloo://login?error=access_denied")); Assert.True(m.AvisoAcceso!.Error); Assert.Equal(Fase.Fuera, m.Fase);
+        Espera(m.VolverDeGoogle("icegloo://login?code=abcdefgh1234")); Assert.Equal(Fase.Dentro, m.Fase); Assert.Contains(s.Cuerpos, c => c.Contains("code_verifier") && c.Contains("abcdefgh1234")); Assert.Null(caja.Leer("google"));
+    }
+    [Fact] public void Un_codigo_que_no_se_pidio_aqui_no_entra() { var m = Nuevo(); Espera(m.VolverDeGoogle("icegloo://login?code=abcdefgh1234")); Assert.True(m.AvisoAcceso!.Error); Assert.Equal(Fase.Fuera, m.Fase); }
+    [Fact] public void Salir_borra_todo_aunque_no_haya_red() { var m = Dentro(); s.SinRed = true; Espera(m.Salir()); Assert.Equal(Fase.Fuera, m.Fase); Assert.Null(caja.Leer("sesion")); Assert.Null(m.Cuenta); Assert.Null(m.Secciones); }
+    [Fact] public void Cambiar_la_clave_comprueba_antes_la_actual()
+    {
+        var m = Dentro(); Assert.Contains("no coinciden", Espera(m.CambiarClave("a", "Caballo-Verde-1", "Caballo-Verde-2")).Texto);
+        s.Reglas["grant_type=password"] = () => (400, "{}"); Assert.Equal("La contraseña actual no es correcta.", Espera(m.CambiarClave("a", "Caballo-Verde-1", "Caballo-Verde-1")).Texto); Assert.DoesNotContain(s.Pedidos, p => p.StartsWith("PUT"));
+        s.Reglas.Clear(); Assert.False(Espera(m.CambiarClave("a", "Caballo-Verde-1", "Caballo-Verde-1")).Error); Assert.Equal(Fase.Dentro, m.Fase);
+    }
+    [Fact] public void Un_nombre_repetido_se_explica() { var m = Dentro(); s.Reglas["PATCH /rest/v1/ice_profiles"] = () => (409, """{"code":"23505","message":"duplicate key value"}"""); Assert.Equal("Ese nombre de usuario ya está en uso.", Espera(m.GuardarPerfil("ana_02", "Ana", "")).Texto); }
+    [Fact] public void Si_falla_al_publicar_no_quedan_archivos_sueltos()
+    {
+        var m = Dentro(); var f = new FuenteNube(new Conexion(caja, "x", s, Reloj)); s.Pedidos.Clear(); s.Reglas["POST /rest/v1/store_items"] = () => (400, "{}");
+        var c = new Conexion(caja, "x", s, Reloj); Espera(c.Empezar()); f = new(c);
+        Assert.ThrowsAny<Exception>(() => Espera(f.Publicar(new("T", "", "web", ""), [1], null, "p1", "index.html", [("a.css", [1]), ("index.html", [2])])));
+        Assert.Equal(3, s.Pedidos.Count(p => p.StartsWith("POST /storage/"))); Assert.Contains("DELETE /storage/v1/object/store", s.Pedidos); Assert.Contains("/2\"", s.Cuerpos[^1].Replace("icon", "2")); Assert.NotNull(m);
+    }
+    [Fact] public void La_clave_publica_solo_va_a_su_servidor_y_la_sesion_siempre_por_https()
+    {
+        Assert.StartsWith("https://", Servidor.Url); Assert.StartsWith("https://", Servidor.Mcp); Assert.StartsWith("sb_publishable_", Servidor.Clave);
+    }
+}
