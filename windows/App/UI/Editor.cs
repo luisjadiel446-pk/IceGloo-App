@@ -56,15 +56,16 @@ public sealed partial class Editor : Grid
     // los dos controles redondean distinto el alto de línea y en un archivo largo se separarían.
     const int DeMas = 40;
     /// <summary>Dónde empieza una línea, sin contar lo desplazado.</summary>
-    Rect Sitio(int linea) => inicios[linea] < actual.Length ? caja.GetRectFromCharacterIndex(inicios[linea], false) : linea == 0 ? new(caja.Padding.Left, caja.Padding.Top, 0, 16) : Debajo(Sitio(linea - 1));
+    Rect Sitio(int linea) => inicios[linea] < actual.Length ? caja.GetRectFromCharacterIndex(inicios[linea], false) : linea == 0 ? new(0, 0, 0, 16) : Debajo(Sitio(linea - 1));
     static Rect Debajo(Rect r) => new(r.X, r.Y + r.Height, 0, r.Height);
     int LineaEn(double y) { int a = 0, b = inicios.Count - 1; while (a < b) { var m = (a + b + 1) / 2; if (Sitio(m).Y <= y) a = m; else b = m - 1; } return a; }
     void Colocar()
     {
         if (!caja.IsLoaded || caja.Text.Length != actual.Length) return;
-        double dx = rollo?.HorizontalOffset ?? 0, dy = rollo?.VerticalOffset ?? 0, alto = Math.Max(200, caja.ActualHeight);
+        double dy = rollo?.VerticalOffset ?? 0, alto = Math.Max(200, caja.ActualHeight);
         if (medir || primera > 0 && Sitio(primera).Y > dy || ultima < inicios.Count - 1 && Sitio(ultima).Y < dy + alto) { medir = false; Escribir(Math.Max(0, LineaEn(dy) - DeMas), Math.Min(inicios.Count - 1, LineaEn(dy + alto) + DeMas)); }
-        var r = Sitio(primera); double x = r.X - dx, y = r.Y - dy;
+        // Sitio() cuenta desde el texto del TextBox, que está más adentro por el margen y se mueve al desplazarse.
+        var r = Sitio(primera); var origen = rollo?.Content is UIElement hoja ? hoja.TransformToVisual(caja).TransformPoint(default) : new(caja.Padding.Left, caja.Padding.Top); double x = origen.X + r.X, y = origen.Y + r.Y;
         if (Math.Abs(mover.X - x) > .01) mover.X = x; if (Math.Abs(mover.Y - y) > .01) mover.Y = moverNumeros.Y = y;
     }
     void Escribir(int desde, int hasta)
@@ -81,7 +82,9 @@ public sealed partial class Editor : Grid
         foreach (var t in new[] { pintado, numeros }) { t.LineStackingStrategy = linea > 8 ? LineStackingStrategy.BlockLineHeight : LineStackingStrategy.MaxHeight; t.LineHeight = linea > 8 ? linea : 0; }
     }
 #if MUESTRA
-    public int Desde => inicios[primera];
+    bool sinColor;
+    /// <summary>Enseña la letra del propio TextBox, para comparar dónde cae con la pintada.</summary>
+    public void SinColor(bool si) { sinColor = si; Pintar(); }
 #endif
     /// <summary>Enseña un archivo. Si es el mismo, conserva dónde estaba el cursor.</summary>
     public void Poner(string archivo, string texto, bool soloLeer)
@@ -96,6 +99,9 @@ public sealed partial class Editor : Grid
     {
         // Con tabuladores el ancho no coincide en los dos textos: se enseña el de escribir, sin colores.
         colores = actual.Length <= Estudio.MaximoColoreado && !actual.Contains('\t');
+#if MUESTRA
+        colores &= !sinColor;
+#endif
         caja.Foreground = B(colores ? Nada : C.Texto);
         foreach (var k in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" }) caja.Resources[k] = caja.Foreground;
         caja.Resources["TextControlSelectionHighlightColor"] = caja.SelectionHighlightColor;

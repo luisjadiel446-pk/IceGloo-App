@@ -33,9 +33,9 @@ static class Capturas
         servidor.DosPasos = true; await m.Entrar("ana@correo.com", "x", true); await Foto("04-codigo"); await m.ComprobarCodigo("123456"); servidor.DosPasos = false; await Hasta(() => m.Resumen != null); Bien(m.Fase == Fase.Dentro, "entra con dos pasos"); await Foto("05-inicio", 1200);
 
         Marco.Ir(Ruta.Studio); await Foto("06-studio", 4500); var editor = Buscar<Editor>().First(); var caja1 = Buscar<TextBox>(editor).First(); var pintado = Buscar<TextBlock>(editor).First(b => b.TextHighlighters.Count > 0);
-        var t = m.Secciones!.Taller; t.Ver("js/juego.js"); await Pausa(300); Bien(pintado.Text == t.Texto, "el editor pinta el archivo abierto"); Encajan(caja1, pintado, "los colores caen sobre las letras");
+        var t = m.Secciones!.Taller; t.Ver("js/juego.js"); await Pausa(300); Bien(pintado.Text == t.Texto, "el editor pinta el archivo abierto"); await Encajan(editor, "los colores caen sobre las letras");
         caja1.Select(0, 0); caja1.SelectedText = string.Concat(Enumerable.Repeat("const muy = \"una línea bastante larga para que haga falta desplazarse a los lados y se vea el final\"; // prueba\n", 200)); await Pausa(300); Bien(t.Texto.StartsWith("const muy") && t.Texto.Count(c => c == '\n') > 80, "lo escrito llega al proyecto");
-        caja1.Focus(FocusState.Programmatic); caja1.Select(caja1.Text.IndexOf("const", caja1.Text.IndexOfAny(['\r', '\n']) * 180) + 3, 0); Buscar<ScrollViewer>(caja1).First().ChangeView(0, 2600, null, true); await Pausa(400); Bien(Buscar<ScrollViewer>(caja1).First().VerticalOffset > 100, "el editor se desplaza"); Encajan(caja1, pintado, "siguen encajando al desplazarse"); await Foto("07-editor"); caja1.Select(0, 0); caja1.SelectedText = "// 🎮 emojis 🎮\n// 🎮\n// 🎮\n"; await Pausa(300); caja1.Select(caja1.Text.IndexOf("const", 12000) + 3, 0); Buscar<ScrollViewer>(caja1).First().ChangeView(0, 1000, null, true); await Pausa(400); Encajan(caja1, pintado, "encajan con emojis"); await Foto("07-emojis"); await Hasta(() => t.Estado == Estado.Guardado); Bien(t.Estado == Estado.Guardado, "se guarda solo");
+        caja1.Focus(FocusState.Programmatic); caja1.Select(caja1.Text.IndexOf("const", caja1.Text.IndexOfAny(['\r', '\n']) * 180) + 3, 0); Buscar<ScrollViewer>(caja1).First().ChangeView(0, 2600, null, true); await Pausa(400); Bien(Buscar<ScrollViewer>(caja1).First().VerticalOffset > 100, "el editor se desplaza"); await Encajan(editor, "siguen encajando al desplazarse"); await Foto("07-editor"); caja1.Select(0, 0); caja1.SelectedText = "// 🎮 emojis 🎮\n// 🎮\n// 🎮\n"; await Pausa(300); caja1.Select(caja1.Text.IndexOf("const", 12000) + 3, 0); Buscar<ScrollViewer>(caja1).First().ChangeView(0, 1000, null, true); await Pausa(400); await Encajan(editor, "encajan con emojis"); await Foto("07-emojis"); await Hasta(() => t.Estado == Estado.Guardado); Bien(t.Estado == Estado.Guardado, "se guarda solo");
         t.Ver("index.html"); await Pausa(200); var mia = Buscar<Visor>().FirstOrDefault(); Bien(mia != null, "hay vista en vivo");
         if (mia != null) { string r = ""; for (var i = 0; i < 40; i++) { await Pausa(250); try { r = await mia.Probar("[document.querySelectorAll('iframe').length,document.getElementById('error').textContent,document.querySelector('iframe')?.getAttribute('sandbox')].join('|')"); } catch (Exception e) { r = e.Message; } if (r.StartsWith("\"1|")) break; } Bien(r.StartsWith("\"1||allow-scripts") && !r.Contains("same-origin"), "la página corre aislada: " + r); await Pausa(1200); await Web(mia, "08-vista-en-vivo"); await Pantalla("08-studio-real"); }
         var datos = await Visor.BorrarDatos(); Bien(!datos.Error, "se borran los datos de las páginas");
@@ -61,12 +61,18 @@ static class Capturas
         await Vuelta(); await Pausa(500); var antes = Mide(); for (var i = 0; i < 6; i++) await Vuelta(); await Pausa(800); var crece = (Mide() - antes) / 1024; Bien(crece < 6000, $"la memoria no crece al navegar (+{crece} KB)");
         await m.Salir(); await Foto("33-fuera"); Bien(m.Fase == Fase.Fuera && caja.Leer("sesion") == null, "al salir no queda sesión");
     }
-    static void Encajan(TextBox a, TextBlock b, string que)
+    /// <summary>Compara los píxeles de la letra pintada con los de la que escribe el TextBox.</summary>
+    static async Task Encajan(Editor e, string que)
     {
-        var n = Math.Min(a.Text.Length - 1, Math.Max(0, a.SelectionStart - 3)); var s = Buscar<ScrollViewer>(a).First(); var c = a.GetRectFromCharacterIndex(n, false); var ra = a.TransformToVisual(null).TransformBounds(new(c.X - s.HorizontalOffset, c.Y - s.VerticalOffset, c.Width, c.Height)); var puntero = b.ContentStart.GetPositionAtOffset(0, Microsoft.UI.Xaml.Documents.LogicalDirection.Forward);
-        // El TextBlock tiene un solo tramo: las posiciones cuentan además su apertura.
-        var e = n - Buscar<Editor>().First().Desde; for (var i = e; i < e + 6; i++) { var p = b.ContentStart.GetPositionAtOffset(i, Microsoft.UI.Xaml.Documents.LogicalDirection.Forward); if (p == null) break; puntero = p; var r = b.TransformToVisual(null).TransformBounds(p.GetCharacterRect(Microsoft.UI.Xaml.Documents.LogicalDirection.Forward)); if (Math.Abs(r.X - ra.X) < 1.5 && Math.Abs(r.Y - ra.Y) < 1.5) { Bien(true, que); return; } }
-        var f = b.TransformToVisual(null).TransformBounds(puntero.GetCharacterRect(Microsoft.UI.Xaml.Documents.LogicalDirection.Forward)); Bien(false, $"{que}: se escribe en {ra.X:0.0},{ra.Y:0.0} (alto {ra.Height:0.0}) y se pinta en {f.X:0.0},{f.Y:0.0} (alto {f.Height:0.0})");
+        async Task<(int[] Filas, int[] Columnas)> Perfil()
+        {
+            await Pausa(350); var r = new RenderTargetBitmap(); await r.RenderAsync(e); var px = (await r.GetPixelsAsync()).ToArray(); int w = r.PixelWidth, h = r.PixelHeight; int[] f = new int[h], c = new int[w];
+            for (var y = 0; y < h; y++) for (var x = 62; x < w - 20; x++) { var i = (y * w + x) * 4; if (Math.Max(px[i], Math.Max(px[i + 1], px[i + 2])) > 95) { f[y]++; c[x]++; } }
+            return (f, c);
+        }
+        static int Corrido(int[] a, int[] b) => Enumerable.Range(-25, 51).OrderBy(d => Math.Abs(d)).MinBy(d => { double t = 0; for (var i = 25; i < a.Length - 25; i++) t += Math.Abs(a[i] - b[i + d]); return t; });
+        var pintada = await Perfil(); e.SinColor(true); var suya = await Perfil(); e.SinColor(false); await Pausa(200);
+        int dx = Corrido(pintada.Columnas, suya.Columnas), dy = Corrido(pintada.Filas, suya.Filas); Bien(pintada.Filas.Sum() > 500 && suya.Filas.Sum() > 500 && Math.Abs(dx) <= 1 && Math.Abs(dy) <= 1, $"{que} (corrido {dx},{dy} px; {pintada.Filas.Sum()} y {suya.Filas.Sum()} puntos)");
     }
     static IEnumerable<T> Buscar<T>(DependencyObject? de = null) where T : DependencyObject { de ??= Ventana.Raiz; for (var i = 0; i < VisualTreeHelper.GetChildrenCount(de); i++) { var h = VisualTreeHelper.GetChild(de, i); if (h is T t) yield return t; foreach (var x in Buscar<T>(h)) yield return x; } }
     static void Pulsar(string nombre)
