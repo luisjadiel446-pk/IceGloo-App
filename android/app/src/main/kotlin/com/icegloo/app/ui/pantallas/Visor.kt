@@ -49,6 +49,8 @@ fun crearVisor(contexto: android.content.Context, pagina: EnVisor, colores: Colo
     webChromeClient = WebChromeClient()
     webViewClient = object : WebViewClient() {
         private var abierta = false
+        /** Se guarda para que el canal siga vivo mientras la página esté abierta. */
+        private var canal: WebMessagePort? = null
         override fun shouldInterceptRequest(vista: WebView, peticion: WebResourceRequest): WebResourceResponse? {
             if (peticion.url.host != SITIO) return null
             val nombre = peticion.url.lastPathSegment.orEmpty()
@@ -73,6 +75,7 @@ fun crearVisor(contexto: android.content.Context, pagina: EnVisor, colores: Colo
             if (puente == null) { abrir(); return }
             // El canal se entrega antes de abrir la extensión: así ninguna página puede hacerse pasar por la app.
             val (mio, suyo) = vista.createWebMessageChannel()
+            canal = mio
             mio.setWebMessageCallback(object : WebMessagePort.WebMessageCallback() {
                 override fun onMessage(puerto: WebMessagePort, mensaje: WebMessage) {
                     val texto = mensaje.data ?: return
