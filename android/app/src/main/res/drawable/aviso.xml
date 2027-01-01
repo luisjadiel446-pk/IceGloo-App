@@ -1,0 +1,5 @@
+<!-- La marca para la barra de estado: la misma silueta, sin el margen del icono de la app. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="118" android:viewportHeight="118">
+    <path android:fillColor="#FFFFFF" android:pathData="M23,50 L36,30 L44,35 L58,10 L78,29 L95,45 L66,55Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M16,59 L66,65 L103,52.5 L86,81 L52,112 L32,86Z" />
+</vector>

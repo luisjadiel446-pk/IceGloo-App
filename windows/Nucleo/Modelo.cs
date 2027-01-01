@@ -13,7 +13,7 @@ public record Cuenta(Perfil Perfil, string? Foto, string Correo, string? CorreoP
 public class Modelo : Observable
 {
     const string MalUsuario = "El nombre de usuario lleva de 3 a 20 letras minúsculas, números, punto o guion bajo.";
-    readonly Nube nube; readonly IRecuerdo ajustes; readonly TimeProvider? reloj;
+    readonly Nube nube; readonly IRecuerdo ajustes; readonly TimeProvider? reloj; readonly Func<string, IDisco> disco; FuenteLocal? local;
     Conexion Sb => nube.Conexion;
     Fase fase; Cuenta? cuenta; Resumen? resumen; bool cargando; string? fallo; Aviso? avisoAcceso; Secciones? secciones; Apariencia apariencia;
     string? persona; int turno; CancellationTokenSource? vida;
@@ -30,9 +30,9 @@ public class Modelo : Observable
     public Apariencia Apariencia { get => apariencia; set { if (Pon(ref apariencia, value)) ajustes.Poner("tema", value.ToString()); } }
     public bool Recordar { get => Sb.Recordar; private set { Sb.Recordar = value; ajustes.Poner("recordar", value ? "si" : "no"); } }
 
-    public Modelo(Nube nube, IRecuerdo ajustes, TimeProvider? reloj = null)
+    public Modelo(Nube nube, IRecuerdo ajustes, TimeProvider? reloj = null, Func<string, IDisco>? disco = null)
     {
-        this.nube = nube; this.ajustes = ajustes; this.reloj = reloj;
+        this.nube = nube; this.ajustes = ajustes; this.reloj = reloj; this.disco = disco ?? (_ => new DiscoEnMemoria());
         if (Enum.TryParse<Apariencia>(ajustes.Leer("tema"), out var tema)) apariencia = tema;
         Sb.Recordar = ajustes.Leer("recordar") != "no";
         Sb.Cambio += Mirar;
@@ -44,8 +44,8 @@ public class Modelo : Observable
         switch (Sb.Estado)
         {
             case EstadoSesion.Cargando: Fase = Fase.Cargando; break;
-            case EstadoSesion.Fuera: Vaciar(); Fase = Fase.Fuera; break;
-            case EstadoSesion.SinRed: if (Fase != Fase.Dentro) Fase = Fase.SinRed; break;
+            case EstadoSesion.Fuera: ajustes.Poner("dentro", null); Vaciar(); Fase = Fase.Fuera; break;
+            case EstadoSesion.SinRed: if (Fase != Fase.Dentro) { if (nube.Usuario?.Id is { } id && id == ajustes.Leer("dentro")) Entrar(id); else Fase = Fase.SinRed; } break;
             case EstadoSesion.Dentro: EntrarSiPuede(); break;
         }
     }
@@ -55,32 +55,80 @@ public class Modelo : Observable
     {
         var id = nube.Usuario!.Id;
         if (id != persona) { Vaciar(); persona = id; }
-        if (Sb.FaltaCodigo) { Fase = Fase.Codigo; return; }
-        if (Secciones == null) { vida = new(); Secciones = new(nube.Fuente, vida.Token, new DePersona(ajustes, id), reloj); }
+        if (Sb.FaltaCodigo) { ajustes.Poner("dentro", null); /* Hasta que no se ponga el código, tampoco se entra sin conexión. */ Fase = Fase.Codigo; return; }
+        Entrar(id);
+    }
+    /// <summary>Con la sesión al día. O caducada y sin conexión para renovarla, si esta persona ya había entrado del todo en este equipo.</summary>
+    void Entrar(string id)
+    {
+        if (id != persona) { Vaciar(); persona = id; }
+        if (Secciones == null)
+        {
+            vida = new(); var suya = local = new(nube.Fuente, disco(id), id); var s = new Secciones(suya, vida.Token, new DePersona(ajustes, id), reloj); Secciones = s;
+            suya.Cambio += Avisar; suya.AlRescatar = n => s.Taller.Fallo($"Ya no puedes escribir en «{n}». Lo que hiciste sin conexión está en «{n} (copia)».");
+            _ = Vigilar(suya, vida.Token);
+        }
+        ajustes.Poner("dentro", id);
         AvisoAcceso = null;
         var primera = Fase != Fase.Dentro || Cuenta == null;
         Fase = Fase.Dentro;
         if (primera) { if (!SoloExtension) _ = Cargar(); _ = Secciones!.Extensiones.Cargar(true); }
+    }
+    async Task Vigilar(FuenteLocal l, CancellationToken corte)
+    {
+        if (l.PorSubir) await Reconectar();
+        try { while (true) { await Task.Delay(TimeSpan.FromSeconds(10), reloj ?? TimeProvider.System, corte); if (l.SinRed) await Reconectar(); } } catch (OperationCanceledException) { }
+    }
+    public bool SinRed => local?.SinRed == true;
+    bool reconectando; public bool Reconectando { get => reconectando; private set => Pon(ref reconectando, value); }
+    /// <summary>Si ha vuelto la conexión, sube lo que esperaba y pone todo al día.</summary>
+    public async Task Reconectar()
+    {
+        if (Reconectando || local is not { } l || Secciones is not { } s) return;
+        Reconectando = true;
+        try
+        {
+            var antes = l.SinRed; if (!await l.Reconectar() || !antes || Secciones != s) return;
+            _ = Cargar(); _ = s.Extensiones.Cargar(true); if (s.Tienda.Lista) _ = s.Tienda.Cargar(true); await s.Taller.Volver();
+        }
+        catch (Exception) { /* Se volverá a probar en unos segundos. */ }
+        finally { Reconectando = false; }
+    }
+    /// <summary>Hay cambios que se perderían al salir.</summary>
+    public async Task<bool> QuedaSinSubir()
+    {
+        if (local is not { } l || Secciones is not { } s) return false;
+        async Task Intentar() { await s.Taller.Guardar(); if (l.PorSubir) await l.Reconectar(); }
+        await Task.WhenAny(Intentar(), Task.Delay(5000));
+        return l.PorSubir || s.Taller.Estado is Estado.Pendiente or Estado.Guardando or Estado.Fallo;
     }
     sealed class DePersona(IRecuerdo todo, string persona) : IRecuerdo
     {
         public string? Leer(string nombre) => todo.Leer($"{persona}:{nombre}");
         public void Poner(string nombre, string? valor) => todo.Poner($"{persona}:{nombre}", valor);
     }
-    void Vaciar() { turno++; vida?.Cancel(); vida = null; Secciones = null; persona = null; Cuenta = null; Resumen = null; Fallo = null; Cargando = false; }
+    void Vaciar() { turno++; vida?.Cancel(); vida = null; local = null; Secciones = null; persona = null; Cuenta = null; Resumen = null; Fallo = null; Cargando = false; }
 
     public async Task Cargar()
     {
         var mio = ++turno;
         Cargando = true; Fallo = null;
-        try { await LeerCuenta(); var r = await nube.Resumen(); if (mio == turno) Resumen = r; }
+        try
+        {
+            if (local is not { } l) return;
+            // Lo de la última vez, si no hay conexión. Lo que caduca en minutos no se enseña.
+            var c = await l.ConCopia("cuenta", async () => { await LeerCuenta(); return Cuenta! with { Sesiones = null, Espacio = null }; }); if (mio == turno) Cuenta = c with { Sesiones = Cuenta?.Sesiones, Espacio = Cuenta?.Espacio };
+            var r = await l.ConCopia("resumen", nube.Resumen);
+            if (l.SinRed) { Proyecto[] mios = []; try { mios = await l.Proyectos(); } catch (SinRed) { } r = r with { Proyectos = mios, Comandos = [], Invitaciones = 0, Terminal = false }; }
+            if (mio == turno) Resumen = r;
+        }
         catch (Exception e) { if (mio == turno) Fallo = Explicar(e); }
         if (mio == turno) Cargando = false;
     }
     /// <summary>Actualiza Inicio y los avisos sin enseñar que se está cargando.</summary>
     public async Task Refrescar()
     {
-        if (Fase != Fase.Dentro || Cargando || Cuenta == null) return;
+        if (Fase != Fase.Dentro || Cargando || Cuenta == null || SinRed) return;
         var mio = turno;
         try { var r = await nube.Resumen(); if (mio == turno) { Resumen = r; Fallo = null; } } catch (Exception) { /* Se volverá a probar en unos segundos. */ }
     }
@@ -160,7 +208,7 @@ public class Modelo : Observable
     /// <summary>Sin conexión también hay que poder salir: se borra la sesión de este equipo.</summary>
     public async Task Salir()
     {
-        if (Secciones is { } s) await Task.WhenAny(s.Taller.Guardar(), Task.Delay(5000));
+        vida?.Cancel(); turno++; if (local is { } l) await l.Olvidar();
         try { await Sb.Salir(); } catch (Exception) { Sb.Olvidar(); }
     }
 

@@ -48,7 +48,7 @@ dotnet build App -t:Compile -p:Comprobar=true          # comprueba el código si
 dotnet run --project App                               # solo en Windows
 ```
 
-GitHub crea el instalador con cada cambio, lo instala, lo abre y lo desinstala, y recorre todas las pantallas. La versión se cambia en `App/IceGloo.csproj`, `App/Equipo.cs` e `instalador.iss`.
+GitHub crea el instalador con cada cambio, lo instala, lo abre y lo desinstala, y recorre todas las pantallas. La versión se cambia en `App/IceGloo.csproj` e `instalador.iss`.
 
 La beta se instala como «IceGloo Beta», al lado de la 2.0.0. La sesión se guarda cifrada con la cuenta de Windows. El instalador no lleva firma de pago, así que Windows puede avisar de que no conoce al editor.
 

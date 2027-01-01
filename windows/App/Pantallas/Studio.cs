@@ -96,7 +96,7 @@ public sealed partial class Studio : Grid
     UIElement? Barra()
     {
         if (t.Abierto is not { } p) return null;
-        var color = t.Estado switch { Estado.Guardado => C.Verde, Estado.Pendiente or Estado.Guardando => C.Suave, _ => C.Peligro };
+        var color = t.Estado switch { Estado.Guardado => C.Verde, Estado.Local => C.Ambar, Estado.Pendiente or Estado.Guardando => C.Suave, _ => C.Peligro };
         var estado = Texto(Taller.Nombre(t.Estado), Letra.Etiqueta, color, 1);
         var nombre = Pulsable(Fila(6, Columna(0, Texto(t.Contenido.Nombre, Letra.Fuerte, lineas: 1).Con(x => x.MaxWidth = 340), estado), Icono(Iconos.Abajo, 16, C.Suave)).Margen(10, 4, 10, 4), "Cambiar de proyecto", Proyectos);
         var menu = MenuPuntos("Opciones del proyecto", [

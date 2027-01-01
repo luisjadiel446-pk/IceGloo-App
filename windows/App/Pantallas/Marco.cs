@@ -30,7 +30,7 @@ public sealed partial class Marco : Grid
         if (de != m || m.Secciones == null) actual = Ruta.Inicio; de = m; this.m = m; puesto = this; ruta = new(actual);
         ColumnDefinitions.Add(lado); ColumnDefinitions.Add(new());
         Children.Add(Lateral());
-        var centro = new Grid { RowDefinitions = { new() { Height = new(56) }, new() } }; centro.Children.Add(Arriba()); SetRow(hueco, 1); centro.Children.Add(hueco);
+        var centro = new Grid { RowDefinitions = { new() { Height = new(56) }, new() { Height = GridLength.Auto }, new() } }; centro.Children.Add(Arriba()); var tira = SinConexion(); SetRow(tira, 1); centro.Children.Add(tira); SetRow(hueco, 2); centro.Children.Add(hueco);
         var fondo = Fondo(.85, 0, centro); SetColumn(fondo, 1); Children.Add(fondo);
         SizeChanged += (_, e) => { estrecho.V = e.NewSize.Width < 980; lado.Width = new(estrecho.V ? 68 : 236); };
         var buscar = new KeyboardAccelerator { Key = VirtualKey.K, Modifiers = VirtualKeyModifiers.Control }; buscar.Invoked += (_, e) => { e.Handled = true; if (!Capas.Hay) Buscar(); }; KeyboardAccelerators.Add(buscar); KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
@@ -58,13 +58,25 @@ public sealed partial class Marco : Grid
     {
         hueco.Children.Clear(); if (m.Secciones is not { } s) return;
         if (actual == Ruta.Admin && m.Cuenta?.Admin != true) actual = Ruta.Inicio;
-        FrameworkElement p = actual switch
+        FrameworkElement p = m.SinRed && conRed.Contains(actual) ? EnPagina(Tarjeta(Columna(8, Icono(Iconos.SinRed, 28, C.Acento).AlInicio(), Texto(Sitios.First(x => x.Ruta == actual).Nombre + " necesita conexión", Letra.Fuerte), Texto("Volverá sola cuando tengas internet. Mientras, puedes seguir en Studio, en tus extensiones y en las páginas que ya habías abierto.", color: C.Suave)))) : actual switch
         {
             Ruta.Studio => new Studio(s.Taller, s.Extensiones, m.Cuenta?.Admin == true, m.Cuenta?.Crea == true), Ruta.Termux => Pantallas.Termux(s.Termux), Ruta.Grupos => Pantallas.Grupos(s.Grupos), Ruta.Store => Pantallas.Store(s.Tienda, s.Extensiones, m.Cuenta?.Admin == true), Ruta.Extensiones => Pantallas.ExtensionesPagina(s.Extensiones, m.Cuenta?.Admin == true, m.Cuenta?.Crea == true), Ruta.Chat => Pantallas.ChatIA(s.Equipo, s.Termux), Ruta.Conectores => Pantallas.Conectores(s.Conectores),
             Ruta.Colaborar => Pantallas.Colaborar(s.Colaborar), Ruta.Biblioteca => Pantallas.Biblioteca(s.Biblioteca), Ruta.Novedades => Pantallas.Novedades(), Ruta.Planes => Pantallas.Planes(), Ruta.Ajustes => Pantallas.Ajustes(m), Ruta.Admin => Pantallas.Administracion(s.Admin), _ => Pantallas.Inicio(m),
         };
         if (Mueve) { p.Opacity = 0; p.OpacityTransition = new() { Duration = TimeSpan.FromMilliseconds(160) }; p.Loaded += (_, _) => p.Opacity = 1; }
         hueco.Children.Add(p);
+    }
+
+    /// <summary>Lo que vive entero en el servidor.</summary>
+    static readonly HashSet<Ruta> conRed = [Ruta.Termux, Ruta.Grupos, Ruta.Chat, Ruta.Conectores, Ruta.Colaborar, Ruta.Biblioteca, Ruta.Admin];
+    Zona SinConexion()
+    {
+        var antes = m.SinRed;
+        return new(m, () =>
+        {
+            if (antes != m.SinRed) { antes = m.SinRed; if (conRed.Contains(actual)) Mostrar(); }
+            return !m.SinRed ? null : new Border { Background = B(C.Ambar, .12), Padding = new(22, 4, 14, 4), Child = Fila(12, Icono(Iconos.SinRed, 18, C.Ambar), Texto("Sin conexión. Sigue en Studio, en tus extensiones y en las páginas que ya habías abierto.", Letra.Menor).Estira(), Enlace(m.Reconectando ? "Probando…" : "Reintentar", () => _ = m.Reconectar())) };
+        });
     }
 
     FrameworkElement Lateral()

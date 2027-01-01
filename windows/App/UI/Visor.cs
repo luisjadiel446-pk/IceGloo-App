@@ -15,6 +15,7 @@ public sealed partial class Visor : Grid
     const string Sitio = "visor.icegloo.invalid"; // no existe en internet: lo sirve la propia app
     static Task<CoreWebView2Environment>? entorno;
     static string CarpetaPaginas => System.IO.Path.Combine(Equipo.Datos, "paginas");
+    public static readonly Bibliotecas Bibliotecas = new(System.IO.Path.Combine(Equipo.Datos, "bibliotecas"));
     readonly WebView2 web = new(); EnVisor pagina; bool cerrado;
     /// <summary>La página ha pedido, o ha dejado, la pantalla completa.</summary>
     public event Action<bool>? PideTodo;
@@ -63,6 +64,21 @@ public sealed partial class Visor : Grid
         c.FrameNavigationStarting += (_, e) => { if (pagina.Puente is { } p && !p.Sitios.Contains("*") && Web(e.Uri) && !Propia(e.Uri) && !(Uri.TryCreate(e.Uri, UriKind.Absolute, out var u) && u.Scheme == "https" && Extensible.SitioPermitido(u.Host, p.Sitios))) e.Cancel = true; };
         // Un enlace hacia fuera se abre en el navegador, y solo si se ha pulsado.
         c.NewWindowRequested += (_, e) => { e.Handled = true; if (e.IsUserInitiated) Equipo.Abrir(e.Uri); };
+        // Las bibliotecas pasan por la app, que guarda copia para cuando no haya conexión.
+        foreach (var s in Bibliotecas.Sitios)
+            try { c.AddWebResourceRequestedFilter($"https://{s}/*", CoreWebView2WebResourceContext.All, CoreWebView2WebResourceRequestSourceKinds.All); } catch (Exception) { /* Con un WebView2 antiguo, la página lo pide ella misma. */ break; }
+        c.WebResourceRequested += async (_, e) =>
+        {
+            if (!Bibliotecas.EsBiblioteca(e.Request.Method, e.Request.Uri)) return;
+            using var espera = e.GetDeferral();
+            try
+            {
+                if (await Bibliotecas.Pedir(e.Request.Uri, [.. e.Request.Headers]) is not { } r || cerrado) return;
+                var datos = new Windows.Storage.Streams.InMemoryRandomAccessStream(); await datos.WriteAsync(System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.AsBuffer(r.Datos)); datos.Seek(0);
+                e.Response = c.Environment.CreateWebResourceResponse(datos, r.Codigo, r.Motivo, string.Join("\r\n", r.Cabeceras.Select(h => $"{h.Key}: {h.Value}")));
+            }
+            catch (Exception x) when (x is ArgumentException or InvalidOperationException or System.Runtime.InteropServices.COMException) { }
+        };
         c.PermissionRequested += (_, e) => { e.State = CoreWebView2PermissionState.Deny; e.Handled = true; };
         c.DownloadStarting += (_, e) => { e.Cancel = true; e.Handled = true; };
         c.ContainsFullScreenElementChanged += (_, _) => PideTodo?.Invoke(c.ContainsFullScreenElement);

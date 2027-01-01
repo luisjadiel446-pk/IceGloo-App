@@ -45,10 +45,13 @@ espera "ya no es válido" "un enlace caducado se explica"; foto 3-enlace
 adb shell am start -W -a android.intent.action.VIEW -d "icegloo://login?error=access_denied" $APP
 espera "No se completó" "volver sin código se explica"
 adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 2
+# El aviso de versiones con la app cerrada: está programado y se ejecuta sin romperse.
+adb shell dumpsys jobscheduler | grep "$APP/com.icegloo.app.AvisoDeVersion" > /dev/null || { echo "FALLA  el aviso de versiones no está programado"; exit 1; }
+adb shell cmd jobscheduler run -f $APP 1; sleep 6; echo "OK  el aviso de versiones se ejecuta"
 if adb logcat -d | grep -qE "FATAL EXCEPTION|ANR in $APP"; then echo "FALLA  la app se cerró o se bloqueó"; exit 1; fi
 echo "OK  sin cierres"
 
 # El visor de páginas, con la WebView de este Android.
 adb install -r "$3"; adb install -r "$4"
 adb shell am instrument -w com.icegloo.app.test/androidx.test.runner.AndroidJUnitRunner | tee "$OUT/visor.txt"
-grep -q "OK (5 tests)" "$OUT/visor.txt" || { adb logcat -d | grep -i "chromium" | tail -20; echo "FALLA  el visor"; exit 1; }
+grep -q "OK (6 tests)" "$OUT/visor.txt" || { adb logcat -d | grep -i "chromium" | tail -20; echo "FALLA  el visor"; exit 1; }

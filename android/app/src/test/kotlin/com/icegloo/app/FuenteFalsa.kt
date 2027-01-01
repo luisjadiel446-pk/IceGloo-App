@@ -46,7 +46,8 @@ open class FuenteFalsa : Fuente by nada() {
         servidor = servidor.copy(files = servidor.files + poner - quitar.toSet(), name = nombre ?: servidor.name, principal = principal ?: servidor.principal, cambiado = Instant.parse(servidor.cambiado).plusSeconds(1).toString())
         return servidor
     }
-    override suspend fun crear(contenido: Contenido, equipo: Boolean) = ProyectoLleno("nuevo", "yo", contenido.nombre, contenido.archivos, contenido.principal, equipo, hace(0)).also { servidor = it; hechos += "crear ${it.name}" }
+    override fun soloAqui(id: String) = false
+    override suspend fun crear(contenido: Contenido, equipo: Boolean, id: String?) = ProyectoLleno("nuevo", "yo", contenido.nombre, contenido.archivos, contenido.principal, equipo, hace(0)).also { servidor = it; hechos += "crear ${it.name}" }
     override suspend fun versiones(proyecto: String?, cuantas: Long) = listOf(Version(3, "p1", "js/juego.js", "yo", true, hace(300)), Version(2, "p1", "index.html", "yo", false, hace(4000)), Version(1, "p3", "styles.css", "bea", false, hace(90000)))
     override suspend fun invitados() = listOf(Invitado("p2", "bea@correo.com"), Invitado("p3", "ana@correo.com"))
     override suspend fun personas(ids: Collection<String>) = listOf(Perfil("yo", "ana_01", null, "Ana Ruiz"), Perfil("bea", "bea", null, "Bea Sol"), Perfil("leo", "leo_dev")).filter { it.id in ids }.associateBy { it.id }

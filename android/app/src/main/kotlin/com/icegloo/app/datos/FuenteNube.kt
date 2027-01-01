@@ -90,7 +90,8 @@ class FuenteNube(private val sb: SupabaseClient) : Fuente {
             put("p_id", id); putJsonObject("p_set") { poner.forEach { (k, v) -> put(k, v) } }; putJsonArray("p_delete") { quitar.forEach { add(it) } }
             put("p_name", nombre); put("p_main", principal)
         }).decodeList<ProyectoLleno>().firstOrNull()
-    override suspend fun crear(contenido: Contenido, equipo: Boolean) = sb.from("ice_code_projects").insert(buildJsonObject {
+    override suspend fun crear(contenido: Contenido, equipo: Boolean, id: String?) = sb.from("ice_code_projects").insert(buildJsonObject {
+        if (id != null) put("id", id)
         put("owner_id", yo); put("name", contenido.nombre); putJsonObject("files") { contenido.archivos.forEach { (k, v) -> put(k, v) } }; put("main_file", contenido.principal); put("is_team", equipo)
     }) { select(Columns.raw(CAMPOS)) }.decodeSingle<ProyectoLleno>()
     override suspend fun borrarProyecto(id: String) { sb.from("ice_code_projects").delete { filter { eq("id", id) } } }

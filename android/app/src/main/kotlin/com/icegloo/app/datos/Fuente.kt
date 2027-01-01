@@ -83,7 +83,7 @@ data class Agente(val id: String, val alias: String, val rol: String = "", val c
 @Serializable data class DatoExtension(val key: String, val value: JsonElement, val author: String? = null, val mine: Boolean, @SerialName("updated_at") val fecha: String)
 
 /** Un fallo con un texto que ya se puede enseñar. */
-class Explicado(texto: String) : Exception(texto)
+open class Explicado(texto: String) : Exception(texto)
 
 /** Lo que las secciones piden al servidor. En las pruebas se cambia por datos fijos. */
 interface Fuente {
@@ -95,7 +95,9 @@ interface Fuente {
     suspend fun cambiado(id: String): String?
     /** null si no se tiene permiso para escribir. */
     suspend fun guardar(id: String, poner: Map<String, String>, quitar: List<String>, nombre: String?, principal: String?): ProyectoLleno?
-    suspend fun crear(contenido: Contenido, equipo: Boolean): ProyectoLleno
+    suspend fun crear(contenido: Contenido, equipo: Boolean, id: String? = null): ProyectoLleno
+    /** Tiene cambios que aún no han llegado al servidor. */
+    fun soloAqui(id: String): Boolean = false
     suspend fun borrarProyecto(id: String)
     suspend fun versiones(proyecto: String?, cuantas: Long): List<Version>
     suspend fun restaurar(version: Long): ProyectoLleno?

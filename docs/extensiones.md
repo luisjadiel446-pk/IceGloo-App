@@ -10,7 +10,7 @@ Una extensión es un agregado que se coge de la Store. Hay dos clases:
 | Fuera de IceGloo | No | Sí, con su icono en el móvil, el escritorio y el menú Inicio |
 | Permisos | Se aceptan todos al agregarla | Los sitios de internet al agregarla; lo de la cuenta, cuando lo necesita |
 
-El icono necesita que IceGloo siga instalado, y abrirla necesita conexión y haber entrado en la cuenta. Siempre abre la última versión.
+El icono necesita que IceGloo siga instalado, y haber entrado en la cuenta. Con conexión abre siempre la última versión; sin ella, la última que se abrió.
 
 ## Quién las crea
 
@@ -88,6 +88,8 @@ curl https://uwqmmnlxapcxejtnnhzs.supabase.co/rest/v1/rpc/extension_verify \
   -d '{"p_code":"EL_CODIGO"}'
 ```
 
+Sin conexión `codigo` llega vacío (`""`): la extensión sabe quién es la persona, pero no puede demostrarlo a un servidor.
+
 La clave pública es la de `windows/Nucleo/Conexion.cs`. Devuelve `{ extension, id, usuario, nombre }`, o `null` si el código está gastado, caducado o es falso. Comprueba también que `extension` es la tuya: así nadie puede usar en ella un código dado para otra.
 
 ## Límites
@@ -95,3 +97,11 @@ La clave pública es la de `windows/Nucleo/Conexion.cs`. Devuelve `{ extension, 
 - Corre en el mismo marco aislado que las páginas de Studio. No recibe la sesión, el correo ni los chats, y no puede cambiar nada de la cuenta.
 - Lo que la persona le deja ver podría salir hacia los sitios de su lista; por eso se enseñan antes de agregarla.
 - No pongas claves secretas en los archivos: quien la agrega puede leerlos.
+
+## Sin conexión
+
+Una extensión agregada se abre también sin internet, sin cambiar nada en ella.
+
+- `datos` (los de cada persona) se lee y se escribe en el equipo, y se sube al volver la conexión. Si lo pedido nunca se había leído con conexión, da error en vez de «vacío»: así la extensión no empieza de cero por equivocación.
+- Los datos comunes, los grupos y los sitios de internet necesitan conexión.
+- Las bibliotecas de los sitios habituales (jsDelivr, unpkg, cdnjs, Google Fonts…) funcionan si ya se habían cargado una vez.

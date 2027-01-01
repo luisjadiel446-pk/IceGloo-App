@@ -24,7 +24,8 @@ public static partial class Programa
     public static int Main(string[] args)
     {
         var orden = args.FirstOrDefault(a => a.StartsWith("icegloo://", StringComparison.OrdinalIgnoreCase)) ?? "";
-        if (args is ["--quitar-accesos"]) { EnEscritorio.QuitarTodos(); return 0; }
+        if (args is ["--quitar-accesos"]) { EnEscritorio.QuitarTodos(); AvisoDeVersion.Quitar(); return 0; }
+        if (args is ["--avisar"]) { WinRT.ComWrappersSupport.InitializeComWrappers(); AvisoDeVersion.Mirar().GetAwaiter().GetResult(); return 0; }
         if (args is ["--extension", var cual] && Guid.TryParse(cual, out var id)) orden = Aparte + id;
         using var unica = new Mutex(true, @"Local\" + Id, out var primera);
         if (!primera) { Mandar(orden); return 0; }
@@ -76,7 +77,7 @@ public sealed partial class App : Application, IXamlMetadataProvider
         _ = Capturas.Empezar(args);
 #else
         var ajustes = new Guardado("ajustes.json", false); var cx = new Conexion(new Guardado("sesion.bin", true), Equipo.Agente);
-        var m = new Modelo(new Nube(cx, new FuenteNube(cx)), ajustes);
+        var m = new Modelo(new Nube(cx, new FuenteNube(cx)), ajustes, disco: p => new DiscoReal(p));
         string? sola = null;
         // Si hace falta entrar en la cuenta, se enseña la ventana de siempre y la extensión espera.
         void AbrirSola() { if (sola == null || m.Fase == Fase.Cargando) return; if (m.Fase != Fase.Dentro) { Ventana.AlFrente(); return; } var id = sola; sola = null; _ = VentanaExtension.Abrir(m, id); }
@@ -84,8 +85,8 @@ public sealed partial class App : Application, IXamlMetadataProvider
         var aparte = orden.StartsWith(Programa.Aparte); m.SoloExtension = aparte; Ventana.Abrir(m, ajustes, oculta: aparte);
         m.Cambio += () => Ventana.W.DispatcherQueue.TryEnqueue(() => { AbrirSola(); if (m.Fase is Fase.Fuera or Fase.Codigo) VentanaExtension.CerrarTodas(); });
         Equipo.RegistrarEnlace(soloSiFalta: true); _ = m.Empezar(); if (orden != "") Hacer(orden);
-        async Task Versiones() { while (true) { await m.MirarVersion(Equipo.Nombre); await Task.Delay(TimeSpan.FromHours(6)); } }
-        _ = Versiones();
+        async Task Versiones() { while (true) { await m.MirarVersion(Equipo.Nombre); if (m.VersionNueva is { } v) AvisoDeVersion.YaVista(v); await Task.Delay(TimeSpan.FromHours(6)); } }
+        _ = Versiones(); AvisoDeVersion.Programar();
         _ = Programa.Escuchar(t => Ventana.W.DispatcherQueue.TryEnqueue(() => Hacer(t)));
 #endif
     }

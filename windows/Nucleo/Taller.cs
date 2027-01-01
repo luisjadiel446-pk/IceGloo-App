@@ -3,7 +3,7 @@ using System.Text;
 
 namespace IceGloo;
 
-public enum Estado { Guardado, Pendiente, Guardando, Fallo, SinPermiso, SinAcceso }
+public enum Estado { Guardado, Local, Pendiente, Guardando, Fallo, SinPermiso, SinAcceso }
 
 /// <summary>Studio: el proyecto abierto. Guarda solo y no pisa lo que cambien otras personas en otros archivos.</summary>
 public class Taller(IFuente f, CancellationToken vida, IRecuerdo recuerdo, TimeProvider? reloj = null) : Seccion(f, vida)
@@ -24,7 +24,7 @@ public class Taller(IFuente f, CancellationToken vida, IRecuerdo recuerdo, TimeP
     public Version[]? Versiones { get => versiones; private set => Pon(ref versiones, value); }
     public Compilacion[]? Compilaciones { get => compilaciones; private set => Pon(ref compilaciones, value); }
 
-    public static string Nombre(Estado e) => e switch { Estado.Guardado => "Guardado", Estado.Pendiente => "Sin guardar…", Estado.Guardando => "Guardando…", Estado.Fallo => "Sin guardar. Se reintentará", Estado.SinPermiso => "Solo puedes leer este proyecto", _ => "Ya no tienes acceso" };
+    public static string Nombre(Estado e) => e switch { Estado.Guardado => "Guardado", Estado.Local => "Guardado en este equipo", Estado.Pendiente => "Sin guardar…", Estado.Guardando => "Guardando…", Estado.Fallo => "Sin guardar. Se reintentará", Estado.SinPermiso => "Solo puedes leer este proyecto", _ => "Ya no tienes acceso" };
     public bool Mio => Abierto?.OwnerId == Yo;
     public string Texto => Archivo == null ? "" : Contenido.Archivos.GetValueOrDefault(Archivo, "");
 
@@ -43,7 +43,7 @@ public class Taller(IFuente f, CancellationToken vida, IRecuerdo recuerdo, TimeP
         if (Vida.IsCancellationRequested) return;
         espera?.Cancel(); sucio = false;
         Archivo = null; Pestanas = []; Cerradas = []; Versiones = null;
-        guardada = p.Contenido; Contenido = guardada; Abierto = p; Estado = Estado.Guardado;
+        guardada = p.Contenido; Contenido = guardada; Abierto = p; Estado = GuardadoEn(id);
         recuerdo.Poner("proyecto", id);
         var primero = recuerdo.Leer("archivo:" + id) is { } a && guardada.Archivos.ContainsKey(a) ? a : Estudio.ArchivoPrincipal(guardada);
         if (primero != null) Ver(primero);
@@ -55,6 +55,11 @@ public class Taller(IFuente f, CancellationToken vida, IRecuerdo recuerdo, TimeP
         return Hacer(async () => { await ExigirGuardado(); await Entrar(id); }, luego: luego);
     }
     async Task ExigirGuardado() { if (!await Guardar()) throw new Explicado("Los últimos cambios no se han guardado todavía. Revisa la conexión y vuelve a probar."); }
+    Estado GuardadoEn(string id) => F.SoloAqui(id) ? Estado.Local : Estado.Guardado;
+    /// <summary>Para lo que el servidor hace con el proyecto: tiene que haberle llegado todo.</summary>
+    async Task ExigirSubido() { await ExigirGuardado(); if (Abierto is { } p && F.SoloAqui(p.Id)) throw new SinRed(); }
+    /// <summary>Ha vuelto la conexión y se ha subido lo pendiente.</summary>
+    public async Task Volver() { await Cargar(true); await Mirar(); if (Abierto is { } p && Estado == Estado.Local) Estado = GuardadoEn(p.Id); }
     public Task Descartar() => Abierto is { } p ? Hacer(() => Entrar(p.Id), "Cambios descartados.") : Task.CompletedTask;
 
     public void Ver(string nombre)
@@ -121,7 +126,7 @@ public class Taller(IFuente f, CancellationToken vida, IRecuerdo recuerdo, TimeP
                 if (r == null) { sucio = true; Estado = Estado.SinPermiso; return false; }
                 if (Abierto?.Id != p.Id) return true;
                 guardada = enviado; Recibir(r);
-                if (!sucio) Estado = Estado.Guardado;
+                if (!sucio) Estado = GuardadoEn(p.Id);
                 return true;
             }
             catch (Exception) { sucio = true; Estado = Estado.Fallo; Programar(10_000); return false; }
@@ -162,10 +167,10 @@ public class Taller(IFuente f, CancellationToken vida, IRecuerdo recuerdo, TimeP
     public Task Borrar() => Hacer(async () => { if (Abierto is not { } p) return; await F.BorrarProyecto(p.Id); Cerrar(); await Releer(); }, "Proyecto eliminado.");
 
     // ---- Historial ----
-    public Task VerHistorial() => Hacer(async () => { Versiones = null; await ExigirGuardado(); Versiones = await F.Versiones(Abierto!.Id, 60); });
+    public Task VerHistorial() => Hacer(async () => { Versiones = null; await ExigirSubido(); Versiones = await F.Versiones(Abierto!.Id, 60); });
     public Task Restaurar(Version v) => Hacer(async () =>
     {
-        await ExigirGuardado();
+        await ExigirSubido();
         Recibir(await F.Restaurar(v.Id) ?? throw new Explicado("No tienes permiso para restaurar.")); Ver(v.Path); Versiones = null;
     }, "Versión restaurada. La anterior queda en el historial.");
 
@@ -173,7 +178,7 @@ public class Taller(IFuente f, CancellationToken vida, IRecuerdo recuerdo, TimeP
     public async Task<Publicacion?> Publicacion() => Abierto == null ? null : await F.PublicacionDe(Abierto.Id);
     public Task Publicar(Ficha ficha, byte[]? icono, Publicacion? anterior, Action luego) => Hacer(async () =>
     {
-        await ExigirGuardado();
+        await ExigirSubido();
         await F.Publicar(ficha, icono, anterior, Abierto!.Id, Estudio.ArchivoPrincipal(Contenido)!, [.. Contenido.Archivos.Select(a => (a.Key, Encoding.UTF8.GetBytes(a.Value)))]);
     }, "Publicado en la Store.", luego);
     public async Task VerCompilaciones(bool callada = false) { try { Compilaciones = await F.Compilaciones(); } catch (Exception e) { if (!callada) Fallo(Explicar(e)); } }
@@ -182,9 +187,9 @@ public class Taller(IFuente f, CancellationToken vida, IRecuerdo recuerdo, TimeP
     public Task PublicarExtension(Action luego)
     {
         var ya = false;
-        return Hacer(async () => { Extensible.Leer(Contenido.Archivos); await ExigirGuardado(); ya = await F.PublicarExtension(Abierto!.Id); }, null, () => { Aviso = new(ya ? "Extensión publicada. Ya está en la Store." : "Enviada. Administración la revisará antes de que salga en la Store."); luego(); });
+        return Hacer(async () => { Extensible.Leer(Contenido.Archivos); await ExigirSubido(); ya = await F.PublicarExtension(Abierto!.Id); }, null, () => { Aviso = new(ya ? "Extensión publicada. Ya está en la Store." : "Enviada. Administración la revisará antes de que salga en la Store."); luego(); });
     }
-    public Task Compilar(string titulo, byte[]? icono, string plataforma) => Hacer(async () => { await ExigirGuardado(); await F.Compilar(Abierto!.Id, titulo.Trim(), icono, plataforma); Compilaciones = await F.Compilaciones(); }, "En marcha. Tarda unos minutos; puedes cerrar esta ventana.");
+    public Task Compilar(string titulo, byte[]? icono, string plataforma) => Hacer(async () => { await ExigirSubido(); await F.Compilar(Abierto!.Id, titulo.Trim(), icono, plataforma); Compilaciones = await F.Compilaciones(); }, "En marcha. Tarda unos minutos; puedes cerrar esta ventana.");
     public Task BajarApp(Compilacion c, Action<string> abrir) => Hacer(async () => abrir((await F.Descarga(c.Id)).Url));
     public Task PublicarApp(Compilacion c, Ficha ficha, Action luego) => Hacer(async () =>
     {

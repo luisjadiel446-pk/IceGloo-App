@@ -55,6 +55,7 @@ class PantallasTest {
         1, listOf(0, 2, 1, 4, 3, 6, 2, 0, 5, 8, 6, 9, 7, 12), 4, listOf("Claude", "Gemini"), true, listOf(Comando(1, "Claude", "ls -la", ahora.toString())), 1)
     private val s by lazy { Secciones(FuenteFalsa(), CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), RecuerdoFalso()) }
     private val nada = object : AccionesCuenta {
+        override suspend fun quedaSinSubir() = false
         override suspend fun guardarPerfil(usuario: String, nombre: String, bio: String) = bien()
         override suspend fun cambiarFoto(imagen: Uri?) = bien()
         override suspend fun cambiarCorreo(nuevo: String, clave: String) = bien()
@@ -87,6 +88,17 @@ class PantallasTest {
     @Test fun codigo() = foto("3-codigo") { PideCodigo({ bien() }, {}) }
     @Test fun inicio() = foto("4-inicio") { marco(Ruta.INICIO) }
     @Test fun versionNueva() = foto("4-inicio-version") { Armazon(Ruta.INICIO, cuenta, true, {}, {}, {}, {}) { Inicio(cuenta, resumen, false, null, {}, {}, {}, "3.0.0 beta 9") } }
+    @Test fun sinConexion() = foto("4-sin-conexion") { Armazon(Ruta.INICIO, cuenta, false, {}, {}, {}, {}, true) { Inicio(cuenta, resumen, false, null, {}, {}, {}) } }
+    @Test fun sinConexionGrupos() = foto("4-sin-conexion-grupos") { Armazon(Ruta.GRUPOS, cuenta, false, {}, {}, {}, {}, true) { error("No se abre sin conexión") } }
+    @Test fun avisoDeVersion() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>(); val sombra = org.robolectric.Shadows.shadowOf(app.getSystemService(android.app.NotificationManager::class.java))
+        AvisoDeVersion.avisar(app, "3.0.0 beta 9", "3.0.0 beta 8"); org.junit.Assert.assertEquals("sin permiso no avisa", 0, sombra.size())
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        AvisoDeVersion.avisar(app, "3.0.0 beta 8", "3.0.0 beta 8"); org.junit.Assert.assertEquals(0, sombra.size())
+        AvisoDeVersion.avisar(app, "3.0.0 beta 9", "3.0.0 beta 8"); org.junit.Assert.assertEquals(1, sombra.size()); AvisoDeVersion.yaVista(app, "3.0.0 beta 9"); org.junit.Assert.assertEquals(0, sombra.size())
+        AvisoDeVersion.avisar(app, "3.0.0 beta 9", "3.0.0 beta 8"); org.junit.Assert.assertEquals("una sola vez", 0, sombra.size())
+        AvisoDeVersion.programar(app); org.junit.Assert.assertEquals(1, app.getSystemService(android.app.job.JobScheduler::class.java).allPendingJobs.size)
+    }
     @Test fun inicioClaro() = foto("4-inicio-claro", oscuro = false) { marco(Ruta.INICIO) }
     @Test fun inicioLetraGrande() = foto("4-inicio-grande", letra = 1.5f) { marco(Ruta.INICIO) }
     @Test fun mas() = foto("5-mas") { marco(Ruta.MAS) }

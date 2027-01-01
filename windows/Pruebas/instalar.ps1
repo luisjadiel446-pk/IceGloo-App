@@ -26,6 +26,10 @@ $segunda = Start-Process $exe -ArgumentList "icegloo://login?code=prueba12345678
 Check ($segunda.WaitForExit(15000)) "la segunda copia le pasa el enlace y se cierra"
 Start-Sleep 3; $primera.Refresh(); Check (!$primera.HasExited) "la primera sigue abierta"
 [Drawing.Graphics]::FromImage($img).CopyFromScreen(0, 0, 0, 0, $b.Size); $img.Save("$Out\91-enlace.jpg", [Drawing.Imaging.ImageFormat]::Jpeg)
+$arranque = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+Check ((Get-ItemProperty $arranque)."Avisos de IceGloo Beta" -match "IceGloo.exe`" --avisar") "mirará si hay versión nueva al encender"
+$mira = Start-Process $exe -ArgumentList "--avisar" -PassThru
+Check ($mira.WaitForExit(200000) -and $mira.ExitCode -eq 0) "lo mira sin abrir la app y se cierra"
 $primera.CloseMainWindow() | Out-Null
 Check ($primera.WaitForExit(15000)) "se cierra bien"
 Check ((Get-Content "$datos\ajustes.json" -Raw) -match '"ventana"') "recuerda la ventana"
@@ -33,6 +37,7 @@ Fallos
 
 Start-Process "$dir\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES" -Wait; Start-Sleep 4
 Check (!(Test-Path $exe)) "se desinstala"
+Check (!(Get-ItemProperty $arranque)."Avisos de IceGloo Beta") "no deja nada en el arranque"
 Check (!(Test-Path $datos)) "no deja datos de la cuenta"
 Check ((Get-ItemProperty $clave)."(default)" -match "otra") "respeta el enlace de la 2.0.0"
 Remove-Item "HKCU:\Software\Classes\icegloo" -Recurse

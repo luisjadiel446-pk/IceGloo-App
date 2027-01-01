@@ -11,7 +11,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-enum class Estado(val texto: String) { GUARDADO("Guardado"), PENDIENTE("Sin guardar…"), GUARDANDO("Guardando…"), FALLO("Sin guardar. Se reintentará"), SIN_PERMISO("Solo puedes leer este proyecto"), SIN_ACCESO("Ya no tienes acceso") }
+enum class Estado(val texto: String) { GUARDADO("Guardado"), LOCAL("Guardado en este móvil"), PENDIENTE("Sin guardar…"), GUARDANDO("Guardando…"), FALLO("Sin guardar. Se reintentará"), SIN_PERMISO("Solo puedes leer este proyecto"), SIN_ACCESO("Ya no tienes acceso") }
 
 /** Studio: el proyecto abierto. Guarda solo y no pisa lo que cambien otras personas en otros archivos. */
 class Taller(f: Fuente, ambito: CoroutineScope, private val recuerdo: Recuerdo) : Seccion(f, ambito) {
@@ -47,7 +47,7 @@ class Taller(f: Fuente, ambito: CoroutineScope, private val recuerdo: Recuerdo) 
     private suspend fun entrar(id: String) {
         val p = f.proyecto(id) ?: throw Explicado("Ya no tienes acceso a ese proyecto.")
         espera?.cancel(); sucio = false
-        abierto = p; base = p.contenido; contenido = base; cerradas = emptySet(); versiones = null; estado = Estado.GUARDADO
+        abierto = p; base = p.contenido; contenido = base; cerradas = emptySet(); versiones = null; estado = guardadoEn(id)
         recuerdo.poner("proyecto", id)
         pestanas = emptyList(); archivo = null
         (recuerdo.leer("archivo:$id")?.takeIf { it in base.archivos } ?: archivoPrincipal(base))?.let(::ver)
@@ -59,6 +59,11 @@ class Taller(f: Fuente, ambito: CoroutineScope, private val recuerdo: Recuerdo) 
         hacer(luego = luego) { exigirGuardado(); entrar(id) }
     }
     private suspend fun exigirGuardado() { if (!guardar()) throw Explicado("Los últimos cambios no se han guardado todavía. Revisa la conexión y vuelve a probar.") }
+    private fun guardadoEn(id: String) = if (f.soloAqui(id)) Estado.LOCAL else Estado.GUARDADO
+    /** Para lo que el servidor hace con el proyecto: tiene que haberle llegado todo. */
+    private suspend fun exigirSubido() { exigirGuardado(); if (abierto?.let { f.soloAqui(it.id) } == true) throw SinRed() }
+    /** Ha vuelto la conexión y se ha subido lo pendiente. */
+    suspend fun volver() { cargar(callada = true).join(); mirar(); abierto?.let { if (estado == Estado.LOCAL) estado = guardadoEn(it.id) } }
     fun descartar() { val p = abierto ?: return; hacer("Cambios descartados.") { entrar(p.id) } }
 
     fun ver(nombre: String) {
@@ -106,7 +111,7 @@ class Taller(f: Fuente, ambito: CoroutineScope, private val recuerdo: Recuerdo) 
             if (r == null) { sucio = true; estado = Estado.SIN_PERMISO; return false }
             if (abierto?.id != p.id) return true
             base = enviado; recibir(r)
-            if (!sucio) estado = Estado.GUARDADO
+            if (!sucio) estado = guardadoEn(p.id)
             true
         } catch (e: CancellationException) { sucio = true; throw e }
         catch (_: Exception) { sucio = true; estado = Estado.FALLO; programar(10_000); false }
@@ -138,16 +143,16 @@ class Taller(f: Fuente, ambito: CoroutineScope, private val recuerdo: Recuerdo) 
     fun borrar() = hacer("Proyecto eliminado.") { val p = abierto ?: return@hacer; f.borrarProyecto(p.id); cerrar(); leer() }
 
     // ---- Historial ----
-    fun verHistorial() = hacer { versiones = null; exigirGuardado(); versiones = f.versiones(abierto!!.id, 60) }
+    fun verHistorial() = hacer { versiones = null; exigirSubido(); versiones = f.versiones(abierto!!.id, 60) }
     fun restaurar(v: Version) = hacer("Versión restaurada. La anterior queda en el historial.") {
-        exigirGuardado()
+        exigirSubido()
         recibir(f.restaurar(v.id) ?: throw Explicado("No tienes permiso para restaurar.")); ver(v.path); versiones = null
     }
 
     // ---- Publicar y APK ----
     suspend fun publicacion() = abierto?.let { f.publicacionDe(it.id) }
     fun publicar(ficha: Ficha, icono: ByteArray?, anterior: Publicacion?, luego: () -> Unit) = hacer("Publicado en la Store.", luego) {
-        exigirGuardado()
+        exigirSubido()
         val p = abierto!!
         f.publicar(ficha, icono, anterior, p.id, archivoPrincipal(contenido)!!, contenido.archivos.map { it.key to it.value.encodeToByteArray() })
     }
@@ -155,10 +160,10 @@ class Taller(f: Fuente, ambito: CoroutineScope, private val recuerdo: Recuerdo) 
     val esExtension get() = FICHA_EXTENSION in contenido.archivos
     fun publicarExtension(luego: () -> Unit) {
         var ya = false
-        hacer(luego = { aviso = Aviso(if (ya) "Extensión publicada. Ya está en la Store." else "Enviada. Administración la revisará antes de que salga en la Store."); luego() }) { leerExtension(contenido.archivos); exigirGuardado(); ya = f.publicarExtension(abierto!!.id) }
+        hacer(luego = { aviso = Aviso(if (ya) "Extensión publicada. Ya está en la Store." else "Enviada. Administración la revisará antes de que salga en la Store."); luego() }) { leerExtension(contenido.archivos); exigirSubido(); ya = f.publicarExtension(abierto!!.id) }
     }
     fun verCompilaciones(callada: Boolean = false) { ambito.launch { try { compilaciones = f.compilaciones() } catch (e: CancellationException) { throw e } catch (e: Exception) { if (!callada) fallo(explicar(e)) } } }
-    fun compilar(titulo: String, icono: ByteArray?, plataforma: String) = hacer("En marcha. Tarda unos minutos; puedes cerrar esta ventana.") { exigirGuardado(); f.compilar(abierto!!.id, titulo.trim(), icono, plataforma); compilaciones = f.compilaciones() }
+    fun compilar(titulo: String, icono: ByteArray?, plataforma: String) = hacer("En marcha. Tarda unos minutos; puedes cerrar esta ventana.") { exigirSubido(); f.compilar(abierto!!.id, titulo.trim(), icono, plataforma); compilaciones = f.compilaciones() }
     fun bajarApk(c: Compilacion, abrir: (String) -> Unit) = hacer { abrir(f.descarga(c.id).url) }
     fun publicarApk(c: Compilacion, ficha: Ficha, luego: () -> Unit) = hacer("Enviado. Aparecerá en la Store cuando administración lo apruebe.", luego) {
         val d = f.descarga(c.id); f.publicar(ficha, null, null, null, d.name, listOf(d.name to f.bajar(d.url)))

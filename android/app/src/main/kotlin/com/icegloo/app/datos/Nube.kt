@@ -46,7 +46,7 @@ import java.util.UUID
 @Serializable data class Comando(val id: Long, @SerialName("author_name") val autor: String, val command: String, @SerialName("created_at") val creado: String)
 @Serializable private data class Invitacion(@SerialName("group_id") val grupo: String)
 
-data class Resumen(
+@Serializable data class Resumen(
     val proyectos: List<Proyecto>, val nuevos: Int, val actividad: List<Int>, val publicaciones: Int,
     val ias: List<String>, val terminal: Boolean, val comandos: List<Comando>, val invitaciones: Int,
 )
@@ -64,9 +64,9 @@ class Nube(contexto: Context) {
         set(valor) = ajustes.edit().putBoolean("recordar", valor).apply()
 
     private inner class Guardado(private val disco: SessionManager = SettingsSessionManager()) : SessionManager {
-        private var memoria: UserSession? = null
+        var memoria: UserSession? = null; private set
         override suspend fun saveSession(session: UserSession) { memoria = session; if (recordar) disco.saveSession(session) else disco.deleteSession() }
-        override suspend fun loadSession(): UserSession = memoria ?: disco.loadSession()
+        override suspend fun loadSession(): UserSession = memoria ?: disco.loadSession().also { memoria = it }
         override suspend fun deleteSession() { memoria = null; disco.deleteSession() }
     }
 
@@ -76,11 +76,12 @@ class Nube(contexto: Context) {
         httpConfig { install(UserAgent) { agent = "IceGloo/${BuildConfig.VERSION_NAME.substringBefore(' ')} (Android ${Build.VERSION.RELEASE}; ${Build.MODEL.filter { it.code in 32..126 && it !in "();" }})" } }
         install(Auth) {
             flowType = if (principal) FlowType.PKCE else FlowType.IMPLICIT
-            if (principal) sessionManager = Guardado() else { autoLoadFromStorage = false; autoSaveToStorage = false; alwaysAutoRefresh = false; enableLifecycleCallbacks = false }
+            if (principal) sessionManager = guardado else { autoLoadFromStorage = false; autoSaveToStorage = false; alwaysAutoRefresh = false; enableLifecycleCallbacks = false }
         }
         if (principal) { install(Postgrest); install(Storage) }
     }
 
+    private val guardado = Guardado()
     private val sb = cliente(true)
     val fuente: Fuente = FuenteNube(sb)
     // Los correos se abren en cualquier dispositivo, así que su enlace no puede depender de esta app. También comprueba la clave actual sin tocar la sesión.
@@ -88,6 +89,9 @@ class Nube(contexto: Context) {
 
     val estado get() = sb.auth.sessionStatus
     val usuario get() = sb.auth.currentUserOrNull()
+    /** De quién es la sesión guardada, aunque haya caducado y no se pueda renovar sin conexión. */
+    val duenoGuardado get() = guardado.memoria?.user?.id
+    val conSesion get() = sb.auth.currentSessionOrNull() != null
     private val yo get() = checkNotNull(usuario) { "Sin sesión" }.id
 
     // ---- Acceso ----
@@ -101,7 +105,7 @@ class Nube(contexto: Context) {
     suspend fun recuperar(correo: String) = aparte.auth.resetPasswordForEmail(correo, redirectUrl = BuildConfig.WEB)
     suspend fun salir() = sb.auth.signOut(SignOutScope.LOCAL)
     suspend fun olvidarSesion() = sb.auth.clearSession()
-    suspend fun reintentar() = sb.auth.refreshCurrentSession()
+    suspend fun reintentar() { if (conSesion) sb.auth.refreshCurrentSession() else sb.auth.loadFromStorage() }
 
     // ---- Dos pasos ----
     fun faltaCodigo() = sb.auth.mfa.getAuthenticatorAssuranceLevel().let { it.next == AuthenticatorAssuranceLevel.AAL2 && it.current != AuthenticatorAssuranceLevel.AAL2 }

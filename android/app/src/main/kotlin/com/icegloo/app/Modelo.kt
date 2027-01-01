@@ -26,12 +26,16 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 class IceApp : Application() {
     val nube by lazy { Nube(this) }
+    val bibliotecas by lazy { Bibliotecas(java.io.File(cacheDir, "bibliotecas")) }
+    private var local: FuenteLocal? = null
+    /** Una por persona y para toda la app: las extensiones abiertas aparte usan la misma copia. */
+    fun local(persona: String) = local?.takeIf { it.yo == persona } ?: FuenteLocal(nube.fuente, DiscoReal(java.io.File(filesDir, "local/$persona")), persona) { nube.conSesion && nube.usuario?.id == persona }.also { local = it }
 }
 
 enum class Fase { CARGANDO, FUERA, CODIGO, DENTRO, SIN_RED }
 enum class Apariencia { SISTEMA, OSCURO, CLARO }
 
-data class Cuenta(
+@kotlinx.serialization.Serializable data class Cuenta(
     val perfil: Perfil, val foto: String?, val correo: String, val correoPendiente: String? = null, val tieneClave: Boolean = true, val google: Boolean = false,
     val admin: Boolean = false, val dev: Boolean = false, val dosPasos: Boolean? = null, val sesiones: List<Sesion>? = null, val espacio: Long? = null,
 ) {
@@ -53,6 +57,8 @@ interface AccionesCuenta {
     suspend fun borrarPaginas(): Aviso
     fun ponerApariencia(valor: Apariencia)
     fun salir()
+    /** Hay cambios que se perderían al salir. */
+    suspend fun quedaSinSubir(): Boolean
 }
 
 open class Modelo(app: Application) : AndroidViewModel(app), AccionesCuenta {
@@ -88,11 +94,23 @@ open class Modelo(app: Application) : AndroidViewModel(app), AccionesCuenta {
 
     private var persona: String? = null
     private var carga: Job? = null
+    private var local by mutableStateOf<FuenteLocal?>(null)
+    val sinRed get() = local?.sinRed == true
+    var reconectando by mutableStateOf(false); private set
+    /** Si ha vuelto la conexión, sube lo que esperaba y pone todo al día. */
+    private suspend fun reconectar() {
+        val l = local ?: return; val s = secciones ?: return; val antes = l.sinRed
+        if (!l.reconectar() || !antes) return
+        if (entera) { cargar(); s.taller.volver(); if (s.tienda.lista) s.tienda.cargar(callada = true) }
+        s.extensiones.cargar(callada = true)
+    }
+    fun pedirAvisos() = !ajustes.getBoolean("avisos-pedidos", false).also { ajustes.edit().putBoolean("avisos-pedidos", true).apply() }
+    fun probarRed() { if (!reconectando) viewModelScope.launch { reconectando = true; try { reconectar() } finally { reconectando = false } } }
 
     init {
         if (entera) viewModelScope.launch {
             while (true) {
-                ultimaVersion()?.let { versionNueva = it.takeIf { v -> esVersionNueva(v, BuildConfig.VERSION_NAME) } }
+                ultimaVersion()?.let { versionNueva = it.takeIf { v -> esVersionNueva(v, BuildConfig.VERSION_NAME) } }; versionNueva?.let { AvisoDeVersion.yaVista(app, it) }
                 delay(6 * 60 * 60 * 1000L)
             }
         }
@@ -101,8 +119,8 @@ open class Modelo(app: Application) : AndroidViewModel(app), AccionesCuenta {
                 when (estado) {
                     is SessionStatus.Initializing -> fase = Fase.CARGANDO
                     is SessionStatus.Authenticated -> entrarSiPuede()
-                    is SessionStatus.NotAuthenticated -> { vaciar(); fase = Fase.FUERA }
-                    is SessionStatus.RefreshFailure -> if (fase != Fase.DENTRO) fase = Fase.SIN_RED
+                    is SessionStatus.NotAuthenticated -> { ajustes.edit().remove("dentro").apply(); vaciar(); fase = Fase.FUERA }
+                    is SessionStatus.RefreshFailure -> if (fase != Fase.DENTRO) entrarSinRed()
                 }
             }
         }
@@ -111,21 +129,44 @@ open class Modelo(app: Application) : AndroidViewModel(app), AccionesCuenta {
     private fun entrarSiPuede() {
         val id = nube.usuario?.id
         if (id != persona) { vaciar(); persona = id }
-        if (secciones == null) { val trabajo = SupervisorJob(viewModelScope.coroutineContext[Job]); vida = trabajo; secciones = Secciones(nube.fuente, CoroutineScope(viewModelScope.coroutineContext + trabajo), recuerdo) }
-        if (nube.faltaCodigo()) { fase = Fase.CODIGO; return }
+        // Hasta que no se ponga el código, tampoco se entra sin conexión.
+        if (nube.faltaCodigo()) { ajustes.edit().remove("dentro").apply(); fase = Fase.CODIGO; return }
+        if (id != null) entrar(id)
+    }
+    /** La sesión ha caducado y no hay conexión para renovarla. Si esta persona ya había entrado del todo aquí, puede usar lo que tiene en el móvil. */
+    private fun entrarSinRed() {
+        val id = nube.duenoGuardado
+        if (id == null || id != ajustes.getString("dentro", null)) { fase = Fase.SIN_RED; return }
+        if (id != persona) { vaciar(); persona = id }
+        entrar(id)
+    }
+    private fun entrar(id: String) {
+        if (secciones == null) {
+            val trabajo = SupervisorJob(viewModelScope.coroutineContext[Job]); vida = trabajo; val ambito = CoroutineScope(viewModelScope.coroutineContext + trabajo)
+            val suya = getApplication<IceApp>().local(id); local = suya
+            val s = Secciones(suya, ambito, recuerdo); secciones = s
+            if (entera) suya.alRescatar = { s.taller.fallo("Ya no puedes escribir en «$it». Lo que hiciste sin conexión está en «$it (copia)».") }
+            ambito.launch { reconectar(); while (true) { delay(10_000); if (suya.sinRed) reconectar() } }
+        }
+        ajustes.edit().putString("dentro", id).apply()
         avisoAcceso = null
         val primera = fase != Fase.DENTRO || cuenta == null
         fase = Fase.DENTRO
         if (primera) { if (entera) cargar(); secciones?.extensiones?.cargar(callada = true) }
     }
 
-    private fun vaciar() { carga?.cancel(); vida?.cancel(); vida = null; secciones = null; persona = null; cuenta = null; resumen = null; fallo = null; cargando = false }
+    private fun vaciar() { carga?.cancel(); vida?.cancel(); vida = null; secciones = null; local = null; persona = null; cuenta = null; resumen = null; fallo = null; cargando = false }
 
     fun cargar() {
         carga?.cancel()
+        val l = local ?: return
         carga = viewModelScope.launch {
             cargando = true; fallo = null
-            try { leerCuenta(); resumen = nube.resumen() }
+            try {
+                // Lo de la última vez, si no hay conexión. Lo que caduca en minutos no se enseña.
+                cuenta = l.recordar("cuenta", Cuenta.serializer()) { leerCuenta(); (cuenta ?: throw SinRed()).copy(sesiones = null, espacio = null) }.copy(sesiones = cuenta?.sesiones, espacio = cuenta?.espacio)
+                resumen = l.recordar("resumen", Resumen.serializer()) { nube.resumen() }.let { if (l.sinRed) it.copy(proyectos = try { l.proyectos() } catch (_: SinRed) { emptyList() }, comandos = emptyList(), invitaciones = 0, terminal = false) else it }
+            }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { fallo = explicar(e) }
             cargando = false
@@ -205,7 +246,12 @@ open class Modelo(app: Application) : AndroidViewModel(app), AccionesCuenta {
     fun reintentar() { fase = Fase.CARGANDO; viewModelScope.launch { try { nube.reintentar() } catch (e: CancellationException) { throw e } catch (e: Exception) { if (fase == Fase.CARGANDO) fase = Fase.SIN_RED } } }
 
     // Sin conexión también hay que poder salir: se borra la sesión de este móvil.
-    override fun salir() { viewModelScope.launch { withTimeoutOrNull(5000) { secciones?.taller?.guardar() }; runCatching { nube.salir() }.onFailure { if (it is CancellationException) throw it; nube.olvidarSesion() } } }
+    override suspend fun quedaSinSubir(): Boolean {
+        val t = secciones?.taller; val l = local ?: return false
+        withTimeoutOrNull(5000) { t?.guardar(); l.reconectar() }
+        return l.porSubir || t != null && t.estado !in listOf(com.icegloo.app.secciones.Estado.GUARDADO, com.icegloo.app.secciones.Estado.SIN_PERMISO, com.icegloo.app.secciones.Estado.SIN_ACCESO)
+    }
+    override fun salir() { viewModelScope.launch { local?.let { carga?.cancel(); vida?.cancel(); it.olvidar() }; runCatching { nube.salir() }.onFailure { if (it is CancellationException) throw it; nube.olvidarSesion() } } }
 
     // ---- Ajustes ----
     override suspend fun guardarPerfil(usuario: String, nombre: String, bio: String): Aviso {
@@ -252,6 +298,6 @@ open class Modelo(app: Application) : AndroidViewModel(app), AccionesCuenta {
     override suspend fun cerrarOtras() = intenta { nube.cerrarOtras(); cuenta = cuenta?.copy(sesiones = nube.sesiones()); Aviso("Se han cerrado las demás sesiones. Pueden tardar hasta una hora en dejar de funcionar.") }
     /** Al dejar la app se guarda lo que estuviera escrito en Studio. */
     fun guardarStudio() { val t = secciones?.taller ?: return; viewModelScope.launch { t.guardar() } }
-    override suspend fun borrarPaginas(): Aviso { android.webkit.WebStorage.getInstance().deleteAllData(); return Aviso("Datos de las páginas borrados.") }
+    override suspend fun borrarPaginas(): Aviso { android.webkit.WebStorage.getInstance().deleteAllData(); val app = getApplication<IceApp>(); kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.bibliotecas.vaciar() }; return Aviso("Datos de las páginas borrados.") }
     override fun ponerApariencia(valor: Apariencia) { apariencia = valor; ajustes.edit().putString("tema", valor.name).apply() }
 }

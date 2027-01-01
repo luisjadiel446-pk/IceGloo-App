@@ -39,10 +39,17 @@ import java.time.format.DateTimeFormatter
 
 const val DIRECCION_MCP = "https://ptwlwzbhjwdrreeyiisu.supabase.co/functions/v1/icegloo"
 private const val ENTRAR = "Inicia sesión en IceGloo cuando te lo pida y elige los permisos."
-private data class Guia(val nombre: String, val donde: String, val pasos: List<Pair<String, String?>>, val nota: String? = null, val abrir: String? = null)
+private data class Guia(val nombre: String, val donde: String, val pasos: List<Pair<String, String?>>, val nota: String? = null, val abrir: String? = null, /** La IA recibe el nombre y la dirección ya puestos. */ val puesto: Boolean = false)
+/** Abre en Claude la ventana de conector nuevo, con IceGloo ya escrito. Es el enlace que documenta Claude. */
+private val CLAUDE = "https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=IceGloo&connectorUrl=" + java.net.URLEncoder.encode(DIRECCION_MCP, "UTF-8")
+private const val PEGA = "Pega la dirección. Ya está copiada:"
 private val GUIAS = listOf(
-    Guia("Claude", "App y web", listOf("Abre Conectores en Claude y toca «Add» → «Add custom connector»." to null, "Pega esta dirección:" to DIRECCION_MCP, ENTRAR to null, "En un chat, activa IceGloo desde el botón +." to null), "El plan gratis de Claude solo admite un conector propio.", "https://claude.ai/customize/connectors"),
-    Guia("ChatGPT", "Web", listOf("En ChatGPT web abre «Plugins», toca + y elige «Add custom MCP server»." to null, "Pega esta dirección:" to DIRECCION_MCP, ENTRAR to null), "Los menús cambian y no todos los planes lo permiten. Si no aparece, busca «Developer mode» en los ajustes.", "https://chatgpt.com/"),
+    Guia("Claude", "App y web", listOf("Toca «Conectar». Claude se abre con IceGloo ya escrito: confirma con «Add»." to null, ENTRAR to null, "En un chat, activa IceGloo desde el botón +." to null), "Si la ventana sale vacía, pega la dirección: ya está copiada. El plan gratis de Claude solo admite un conector propio.", CLAUDE, true),
+    Guia("ChatGPT", "Web", listOf("En «Plugins», toca + y elige «Add custom MCP server»." to null, PEGA to DIRECCION_MCP, ENTRAR to null), "Según OpenAI, es para cuentas Business, Enterprise y Edu, y solo en la web.", "https://chatgpt.com/plugins"),
+    Guia("Gemini", "Web", listOf("Abre Ajustes → «Connected Apps» y busca «Custom apps»." to null, PEGA to DIRECCION_MCP, ENTRAR to null), "Solo con cuenta personal, desde la web y, por ahora, con Gemini en inglés.", "https://gemini.google.com/apps"),
+    Guia("Grok", "Web", listOf("Toca «New Connector» y elige «Custom»." to null, PEGA to DIRECCION_MCP, ENTRAR to null), "Suele pedir un plan de pago.", "https://grok.com/connectors"),
+    Guia("Mistral", "Le Chat, web", listOf("Toca «Add Connector» y abre «Custom MCP Connector»." to null, PEGA to DIRECCION_MCP, "De nombre pon icegloo, sin espacios." to null, ENTRAR to null), null, "https://chat.mistral.ai/connections"),
+    Guia("Perplexity", "Web", listOf("Elige «Add custom» → «Add MCP connector» y marca «Remote»." to null, PEGA to DIRECCION_MCP, ENTRAR to null), "Necesita un plan de pago.", "https://www.perplexity.ai/account/connectors"),
     Guia("Claude Code", "Terminal", listOf("Añade IceGloo:" to "claude mcp add --transport http --scope user icegloo $DIRECCION_MCP", "Abre Claude Code, escribe este comando y entra en icegloo:" to "/mcp", ENTRAR to null)),
     Guia("Gemini CLI", "Terminal", listOf("Añade IceGloo:" to "gemini mcp add --transport http --scope user icegloo $DIRECCION_MCP", "Abre Gemini CLI y escribe:" to "/mcp auth icegloo", ENTRAR to null)),
     Guia("Codex CLI", "Terminal", listOf("Añade IceGloo:" to "codex mcp add icegloo --url $DIRECCION_MCP", "Inicia sesión:" to "codex mcp login icegloo", ENTRAR to null)),
@@ -56,10 +63,13 @@ fun ConectoresPantalla(k: Conectores) {
     val c = LocalColores.current; val abrir = LocalUriHandler.current
     var guia by remember { mutableStateOf<Guia?>(null) }; var pregunta by remember { mutableStateOf<Pregunta?>(null) }
     var agregando by remember { mutableStateOf<String?>(null) }; var conectando by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val contexto = LocalContext.current
+    val conectar = { g: Guia -> if (g.abrir != null) { contexto.copiar(DIRECCION_MCP); runCatching { abrir.openUri(g.abrir) }.onFailure { k.fallo("No se ha podido abrir el navegador.") } } }
     LaunchedEffect(k) { k.cargar(callada = k.lista) }
     Pagina(k, "Conectores", "Conecta tus IA y otros servicios.") {
         item { Seccion("Usa IceGloo desde tu IA", Iconos.Conectores) }
-        items(GUIAS.chunked(2)) { par -> Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) { par.forEach { g -> Tarjeta(Modifier.weight(1f).fillMaxHeight(), relleno = 14.dp, alPulsar = { guia = g }) { Text(g.nombre, color = c.texto, style = Letra.fuerte); Text(g.donde, color = c.suave, style = Letra.menor) } } } }
+        item { Text("Toca tu IA y se abre donde se añade el conector.", color = c.suave, style = Letra.menor) }
+        items(GUIAS.chunked(2)) { par -> Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) { par.forEach { g -> Tarjeta(Modifier.weight(1f).fillMaxHeight(), relleno = 14.dp, alPulsar = { guia = g; conectar(g) }) { Text(g.nombre, color = c.texto, style = Letra.fuerte); Text(g.donde, color = c.suave, style = Letra.menor) } } } }
         item { Seccion("Apps con acceso a tu cuenta", Iconos.Llave, Modifier.padding(top = 8.dp)) }
         if (k.apps.isEmpty()) item { Text("Ninguna app tiene acceso.", color = c.suave, style = Letra.cuerpo) }
         items(k.apps, AppConectada::id) { a -> val nombre = a.nombre ?: "IA"; Tarjeta(Modifier.fillMaxWidth(), relleno = 14.dp) { Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { Avatar(nombre, null, 38.dp); Column(Modifier.weight(1f)) { Text(nombre, color = c.texto, style = Letra.fuerte); Text("Puede " + listOfNotNull("leer", "escribir".takeIf { a.escribe }, "publicar".takeIf { a.publica }).joinToString(", ") + " · " + (a.usado?.let { "usada " + hace(momento(it)).lowercase() } ?: "sin usar"), color = c.suave, style = Letra.menor) }; Enlace("Quitar") { pregunta = Pregunta("¿Quitar el acceso a $nombre?", "Tendrás que volver a conectarla para usarla con IceGloo.", "Quitar") { k.revocar(a) } } } } }
@@ -77,7 +87,7 @@ fun ConectoresPantalla(k: Conectores) {
         Seccion("Conectar ${g.nombre}")
         g.pasos.forEachIndexed { i, (texto, codigo) -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text("${i + 1}. $texto", color = c.texto, style = Letra.cuerpo); if (codigo != null) Codigo(codigo) } }
         if (g.nota != null) Text(g.nota, color = c.suave, style = Letra.menor)
-        if (g.abrir != null) Boton("Abrir ${g.nombre}", Modifier.fillMaxWidth(), icono = Iconos.Web) { runCatching { abrir.openUri(g.abrir) } }
+        if (g.abrir != null) Boton(if (g.puesto) "Conectar" else "Abrir ${g.nombre}", Modifier.fillMaxWidth(), icono = Iconos.Web) { conectar(g) }
     } }
     if (agregando != null) Hoja({ agregando = null }) { AgregarIA(k) { agregando = null } }
     conectando?.let { (nombre0, url0) -> Hoja({ conectando = null }) {

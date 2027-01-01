@@ -26,6 +26,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.icegloo.app.IceApp
+import com.icegloo.app.datos.Bibliotecas
 import com.icegloo.app.datos.Explicado
 import com.icegloo.app.BuildConfig
 import com.icegloo.app.logica.sitioPermitido
@@ -60,9 +62,10 @@ fun crearVisor(contexto: android.content.Context, pagina: EnVisor, colores: Colo
         override fun shouldInterceptRequest(vista: WebView, peticion: WebResourceRequest): WebResourceResponse? {
             if (peticion.url.host != SITIO) {
                 // Lo que no está en la lista que aceptó la persona no llega a salir del móvil.
-                val sitios = pagina.puente?.sitios ?: return null; val u = peticion.url
-                return if ("*" in sitios || u.scheme != "https" && u.scheme != "http" || sitioPermitido(u.host?.lowercase(), sitios + BIBLIOTECAS) && u.scheme == "https" || u.toString().startsWith(FOTOS)) null
-                    else WebResourceResponse("text/plain", "utf-8", 403, "No permitido", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+                val u = peticion.url; val sitios = pagina.puente?.sitios ?: listOf("*")
+                val puede = "*" in sitios || u.scheme != "https" && u.scheme != "http" || sitioPermitido(u.host?.lowercase(), sitios + BIBLIOTECAS) && u.scheme == "https" || u.toString().startsWith(FOTOS)
+                if (puede) return if (Bibliotecas.esBiblioteca(peticion.method, u.scheme, u.host)) biblioteca(contexto, peticion) else null
+                return WebResourceResponse("text/plain", "utf-8", 403, "No permitido", emptyMap(), ByteArrayInputStream(ByteArray(0)))
             }
             val nombre = peticion.url.lastPathSegment.orEmpty()
             val datos = runCatching { contexto.assets.open("visor/$nombre") }.getOrNull() ?: return WebResourceResponse("text/plain", "utf-8", 404, "No existe", emptyMap(), ByteArrayInputStream(ByteArray(0)))
@@ -98,6 +101,12 @@ fun crearVisor(contexto: android.content.Context, pagina: EnVisor, colores: Colo
         override fun onRenderProcessGone(vista: WebView, detalle: RenderProcessGoneDetail): Boolean { alCaer(); return true }
     }
     loadUrl("https://$SITIO/visor.html")
+}
+
+private fun biblioteca(contexto: android.content.Context, p: WebResourceRequest): WebResourceResponse? {
+    val r = (contexto.applicationContext as? IceApp)?.bibliotecas?.pedir(p.url.toString(), p.requestHeaders.orEmpty()) ?: return null
+    val tipo = r.body.contentType()
+    return WebResourceResponse(tipo?.let { "${it.type}/${it.subtype}" } ?: "application/octet-stream", tipo?.charset()?.name(), r.code, r.message.ifBlank { "OK" }, r.headers.toMultimap().filterKeys { it !in setOf("content-encoding", "content-length", "transfer-encoding") }.mapValues { it.value.joinToString(", ") }, r.body.byteStream())
 }
 
 private const val MAXIMO_PEDIDO = 100_000

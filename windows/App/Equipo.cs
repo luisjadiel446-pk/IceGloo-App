@@ -29,11 +29,24 @@ public static class Equipo
         // Otro programa puede tener ocupado el portapapeles un momento.
         for (var i = 0; i < 4; i++) try { var d = new DataPackage(); d.SetText(texto); Clipboard.SetContent(d); Clipboard.Flush(); return; } catch (COMException) { Thread.Sleep(30); }
     }
+#if MUESTRA
+    public static bool SinAbrir; public static string? Abierto;
+#endif
     /// <summary>Abre una dirección web en el navegador. Nada que no sea http o https.</summary>
     public static bool Abrir(string? enlace)
     {
         if (!Uri.TryCreate(enlace, UriKind.Absolute, out var u) || u.Scheme is not ("https" or "http")) return false;
+#if MUESTRA
+        if (SinAbrir) { Abierto = enlace; return true; }
+#endif
         try { Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true })?.Dispose(); return true; } catch (Exception) { return false; }
+    }
+
+    /// <summary>Le pasa un enlace de instalación a Cursor o a VS Code. false si no está instalado.</summary>
+    public static bool AbrirEditor(string enlace)
+    {
+        if (!enlace.StartsWith("cursor://anysphere.cursor-deeplink/", StringComparison.Ordinal) && !enlace.StartsWith("vscode:mcp/", StringComparison.Ordinal)) return false;
+        try { using var hay = Registry.ClassesRoot.OpenSubKey(enlace[..enlace.IndexOf(':')]); if (hay == null) return false; Process.Start(new ProcessStartInfo(enlace) { UseShellExecute = true })?.Dispose(); return true; } catch (Exception) { return false; }
     }
 
     static FileOpenPicker Selector(string[] tipos) { var p = new FileOpenPicker(Ventana.W.AppWindow.Id); foreach (var t in tipos) p.FileTypeFilter.Add(t); return p; }

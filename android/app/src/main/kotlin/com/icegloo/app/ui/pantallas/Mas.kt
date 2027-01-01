@@ -1,5 +1,6 @@
 package com.icegloo.app.ui.pantallas
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -40,6 +41,21 @@ enum class Ruta(val nombre: String, val icono: ImageVector, val detalle: String)
     ADMIN("Administración", Iconos.Admin, "Moderación y registro"),
 }
 val PRINCIPALES = listOf(Ruta.INICIO, Ruta.STUDIO, Ruta.TERMUX, Ruta.GRUPOS, Ruta.MAS)
+
+/** Lo que vive entero en el servidor. */
+val CON_RED = setOf(Ruta.TERMUX, Ruta.GRUPOS, Ruta.CHAT, Ruta.CONECTORES, Ruta.COLABORAR, Ruta.BIBLIOTECA, Ruta.ADMIN)
+
+@Composable
+fun SinConexion(reconectando: Boolean, reconectar: () -> Unit) {
+    val c = LocalColores.current
+    Row(Modifier.fillMaxWidth().background(c.ambar.copy(alpha = .12f)).padding(start = 16.dp, end = 4.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        Icon(Iconos.SinRed, null, Modifier.size(18.dp), c.ambar)
+        Text("Sin conexión. Sigue en Studio y en lo que ya habías abierto.", Modifier.weight(1f).padding(vertical = 8.dp), c.texto, style = Letra.etiqueta)
+        Enlace(if (reconectando) "Probando…" else "Reintentar") { reconectar() }
+    }
+}
+@Composable
+fun NecesitaRed(ruta: Ruta) = Column(Modifier.fillMaxSize().padding(16.dp)) { Vacio(Iconos.SinRed, "${ruta.nombre} necesita conexión", "Volverá sola cuando tengas internet. Mientras, puedes seguir en Studio, en tus extensiones y en las páginas que ya habías abierto.") }
 
 @Composable
 fun Mas(cuenta: Cuenta?, extensiones: List<Agregado>, abrir: (Agregado) -> Unit, ir: (Ruta) -> Unit) {

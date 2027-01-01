@@ -50,7 +50,7 @@ static class Capturas
             if (ruta == Ruta.Grupos) { m.Secciones.Grupos.Entrar(m.Secciones.Grupos.Todos[0]); await Foto("12-grupo"); Pulsar("Miembros"); await Foto("12-miembros"); }
             if (ruta == Ruta.Store) { Pulsar("Notas rápidas, Windows"); await Foto("14-ficha"); Capas.CerrarTodas(); }
             if (ruta == Ruta.Chat) { Pulsar("Tareas"); await Foto("16-tareas"); Pulsar("Memoria"); await Foto("16-memoria"); Pulsar("Equipo"); await Foto("17-equipo"); }
-            if (ruta == Ruta.Conectores) { Pulsar("Claude, App y web"); await Foto("19-guia"); Capas.CerrarTodas(); Pulsar("Añadir una IA"); await Foto("19-anadir"); Capas.CerrarTodas(); }
+            if (ruta == Ruta.Conectores) { Equipo.SinAbrir = true; Pulsar("Claude, App y web"); await Foto("19-guia"); Bien(Equipo.Abierto == Enlaces.Claude, "Claude se abre con IceGloo ya escrito"); Equipo.SinAbrir = false; Capas.CerrarTodas(); Pulsar("Añadir una IA"); await Foto("19-anadir"); Capas.CerrarTodas(); }
             if (ruta == Ruta.Ajustes) { await m.EmpezarDosPasos(); Pulsar("Verificación en dos pasos"); await Foto("24-dos-pasos", 900); }
         }
         // Extensiones: la lista, su ficha, una sección que habla con la app y un aspecto.
@@ -70,6 +70,9 @@ static class Capturas
             // Con el sitio aceptado, la misma petición sí sale.
             falsa.Guardado.Clear(); ext.Cambiar(new("red", new Dictionary<string, string> { ["index.html"] = "<script>fetch('https://example.com/',{mode:'no-cors'}).then(()=>'si',()=>'no').then(r=>IceGloo.datos.guardar('fin',r))</script>" }, "index.html", Puente: new PuenteReal(falsa, FuenteFalsa.Extendidas[0], ["internet:example.com"])));
             for (var i = 0; i < 150 && !falsa.Guardado.ContainsKey((false, "fin")); i++) await Pausa(100); Bien(falsa.Guardado.GetValueOrDefault((false, "fin"))?.ToString() == "si", "un sitio aceptado sí conecta");
+            // Las bibliotecas pasan por la app, también desde el marco aislado, y queda copia.
+            Visor.Bibliotecas.Vaciar(); falsa.Guardado.Clear(); ext.Cambiar(new("biblioteca", new Dictionary<string, string> { ["index.html"] = "<script src='https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js'></script><script>IceGloo.datos.guardar('fin',typeof window.marked)</script>" }, "index.html", Puente: new PuenteReal(falsa, FuenteFalsa.Extendidas[0], [])));
+            for (var i = 0; i < 150 && !falsa.Guardado.ContainsKey((false, "fin")); i++) await Pausa(100); Bien(falsa.Guardado.GetValueOrDefault((false, "fin"))?.ToString() == "object", "la página carga su biblioteca"); Bien(Directory.Exists(Path.Combine(Equipo.Datos, "bibliotecas")) && Directory.GetFiles(Path.Combine(Equipo.Datos, "bibliotecas")).Length == 1, "y se guarda para usarla sin conexión");
             falsa.Guardado.Clear(); ext.Cambiar(new("normal", new Dictionary<string, string> { ["index.html"] = "<title>x</title>" }, "index.html")); await Pausa(1500); Bien(await ext.Probar("typeof (window.chrome && chrome.webview && chrome.webview.postMessage)") != "\"function\"" || falsa.Guardado.Count == 0, "una página normal no habla con la app");
         }
         VentanaExtension.CerrarTodas(); await Hasta(() => VentanaExtension.Cuantas == 0); Bien(VentanaExtension.Cuantas == 0 && Ventana.W.AppWindow.IsVisible, "se cierra sola y IceGloo sigue");
@@ -82,6 +85,10 @@ static class Capturas
         await x.Agregar(x.Todas.First(e => e.Id == "x4")); await x.Agregar(x.Todas.First(e => e.Id == "x5")); Marco.Ir(Ruta.Inicio); await Hasta(() => Buscar<Visor>().Any()); await Pausa(2500); await Pantalla("38-panel-real"); var panel = Buscar<Visor>().FirstOrDefault(); Bien(panel != null, "el panel sale en Inicio"); if (panel != null) await Web(panel, "38-panel");
         Marco.Ir(Ruta.Extensiones); await Foto("34-extensiones-todas"); Pulsar("Revisor, extensión"); await Foto("35-ficha-ligera"); Capas.CerrarTodas();
         m.Secciones.Admin.Ver(PestanaAdmin.Extensiones); Marco.Ir(Ruta.Admin); await Foto("33-revisar-extensiones", 900); Marco.Ir(Ruta.Store); await Pausa(400); Pulsar("Extensiones"); await Foto("33-store-extensiones", 700); Marco.Ir(Ruta.Inicio); await Pausa(500);
+        // Sin conexión.
+        servidor.SinRed = falsa.SinRed = true; await m.Cargar(); Bien(m.SinRed && m.Cuenta != null && m.Resumen != null, "sin conexión sigue dentro"); await Foto("39-sin-conexion"); Marco.Ir(Ruta.Grupos); await Foto("39-sin-conexion-grupos"); Marco.Ir(Ruta.Extensiones); await Foto("39-sin-conexion-extensiones");
+        Marco.Ir(Ruta.Grupos); servidor.SinRed = falsa.SinRed = false; await m.Reconectar(); await Hasta(() => !m.SinRed && !m.Cargando); Bien(!m.SinRed, "al volver se pone al día"); await Foto("39-vuelve"); Bien(!Buscar<TextBlock>().Any(b => b.Text == "Grupos necesita conexión"), "y la sección vuelve sola"); Marco.Ir(Ruta.Inicio);
+        Bien(AvisoDeVersion.Ensenar("3.0.0 beta 99"), "Windows acepta el aviso de versión"); await Pausa(900); await Pantalla("40-aviso-real"); AvisoDeVersion.Quitar();
         var antesDe = Tema.C.Fondo; x.UsarAspecto(x.Todas[1], true); await Foto("37-aspecto", 1200); Bien(Tema.C.Fondo != antesDe && Tema.C.Verde == Colores.DeNoche.Verde, "el aspecto cambia los colores"); Marco.Ir(Ruta.Inicio); await Foto("37-aspecto-inicio", 900); x.UsarAspecto(x.Todas[1], false); await Pausa(600); Bien(Tema.C.Fondo == antesDe, "y se puede quitar");
         Marco.Ir(Ruta.Inicio); await Pausa(300); Capas.Preguntar("¿Eliminar «Laberinto»?", "Se borran todos sus archivos y su historial. No se puede deshacer.", "Eliminar", () => { }); await Foto("26-pregunta"); Capas.CerrarTodas();
         Pulsar("Buscar secciones y proyectos"); await Foto("27-buscar"); Bien(Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(Ventana.Raiz.XamlRoot) is TextBox, "el buscador tiene el cursor"); Capas.CerrarTodas();

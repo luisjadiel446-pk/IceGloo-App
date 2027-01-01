@@ -73,7 +73,7 @@ fun Studio(t: Taller, todas: Extensiones, admin: Boolean, crea: Boolean, ver: (E
             BotonIcono(Iconos.Carpeta, "Archivos") { hoja = HojaStudio.ARCHIVOS }
             Column(Modifier.weight(1f).clip(RedondoMenor).clickable(role = Role.Button, onClickLabel = "Cambiar de proyecto") { hoja = HojaStudio.PROYECTOS }.padding(horizontal = 6.dp, vertical = 7.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) { Text(t.contenido.nombre, Modifier.weight(1f, fill = false), c.texto, style = Letra.fuerte, maxLines = 1, overflow = TextOverflow.Ellipsis); Icon(Iconos.Abajo, null, Modifier.padding(start = 4.dp).size(16.dp), c.suave) }
-                Text(t.estado.texto, color = when (t.estado) { Estado.GUARDADO -> c.verde; Estado.PENDIENTE, Estado.GUARDANDO -> c.suave; else -> c.peligro }, style = Letra.etiqueta, maxLines = 1)
+                Text(t.estado.texto, color = when (t.estado) { Estado.GUARDADO -> c.verde; Estado.LOCAL -> c.ambar; Estado.PENDIENTE, Estado.GUARDANDO -> c.suave; else -> c.peligro }, style = Letra.etiqueta, maxLines = 1)
             }
             Row(Modifier.clip(RedondoMenor).background(c.relleno).clickable(role = Role.Button) { probar(p.id) }.heightIn(min = 40.dp).padding(horizontal = 14.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Icon(Iconos.Jugar, null, Modifier.size(16.dp), c.sobreRelleno); Text("Probar", color = c.sobreRelleno, style = Letra.fuerte) }
             MenuPuntos("Opciones del proyecto", listOfNotNull(

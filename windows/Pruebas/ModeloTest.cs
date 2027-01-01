@@ -22,10 +22,18 @@ public class ModeloTest : ConReloj
     }
     [Fact] public void Si_el_servidor_ya_no_admite_la_sesion_se_vuelve_a_la_entrada() { var m = Dentro(); s.Reglas["grant_type=refresh_token"] = () => (400, """{"error_code":"refresh_token_not_found"}"""); Reloj.Advance(TimeSpan.FromHours(2)); Espera(m.Cargar()); Assert.Equal(Fase.Fuera, m.Fase); Assert.Null(m.Secciones); Assert.Null(caja.Leer("sesion")); }
     [Fact] public void Un_401_renueva_y_repite() { var m = Dentro(); var veces = 0; s.Reglas["GET /rest/v1/ice_profiles"] = () => veces++ == 0 ? (401, """{"message":"JWT expired"}""") : (200, """[{"user_id":"yo","username":"otra"}]"""); Espera(m.Cargar()); Assert.Equal("otra", m.Cuenta!.Nombre); Assert.Equal(Fase.Dentro, m.Fase); }
-    [Fact] public void Sin_red_al_abrir_no_se_pierde_la_sesion() { Dentro(); Reloj.Advance(TimeSpan.FromHours(2)); s.SinRed = true; var m = Nuevo(); Assert.Equal(Fase.SinRed, m.Fase); Assert.NotNull(caja.Leer("sesion")); s.SinRed = false; Espera(m.Reintentar()); Assert.Equal(Fase.Dentro, m.Fase); }
+    [Fact] public void Sin_red_y_sin_haber_entrado_aqui_no_se_pierde_la_sesion() { Dentro(); ajustes.Poner("dentro", null); Reloj.Advance(TimeSpan.FromHours(2)); s.SinRed = true; var m = Nuevo(); Assert.Equal(Fase.SinRed, m.Fase); Assert.NotNull(caja.Leer("sesion")); s.SinRed = false; Espera(m.Reintentar()); Assert.Equal(Fase.Dentro, m.Fase); }
+    [Fact] public void Sin_red_se_entra_con_lo_guardado_y_al_volver_se_pone_al_dia()
+    {
+        var discos = new Dictionary<string, IDisco>(); Modelo Abre() { var c = new Conexion(caja, "x", s, Reloj); var n = new Modelo(new Nube(c, new FuenteNube(c)), ajustes, Reloj, p => discos.TryGetValue(p, out var d) ? d : discos[p] = new DiscoEnMemoria()); Espera(n.Empezar()); return n; }
+        var m = Abre(); Espera(m.Entrar("ana@correo.com", "clave", true)); Hasta(() => m.Resumen != null); Assert.Equal("yo", discos.Keys.Single()); Reloj.Advance(TimeSpan.FromHours(2)); s.SinRed = true;
+        m = Abre(); Assert.Equal(Fase.Dentro, m.Fase); Hasta(() => m.Resumen != null); Assert.True(m.SinRed); Assert.Equal("Ana Ruiz", m.Cuenta!.Nombre); Assert.Empty(m.Resumen!.Comandos); Assert.False(m.Resumen.Terminal); Assert.False(Espera(m.QuedaSinSubir()));
+        Espera(m.Reconectar()); Assert.True(m.SinRed); s.SinRed = false; Pasa(10_000); Hasta(() => !m.SinRed && m.Resumen!.Terminal); Assert.Equal(Fase.Dentro, m.Fase);
+        Espera(m.Salir()); Assert.Null(ajustes.Leer("dentro")); Assert.Null(discos["yo"].Leer("cuenta"));
+    }
     [Fact] public void Con_dos_pasos_no_se_entra_hasta_poner_el_codigo()
     {
-        s.DosPasos = true; var m = Nuevo(); Espera(m.Entrar("ana@correo.com", "clave", true)); Assert.Equal(Fase.Codigo, m.Fase); Assert.Null(m.Secciones);
+        s.DosPasos = true; var m = Nuevo(); ajustes.Poner("dentro", "yo"); Espera(m.Entrar("ana@correo.com", "clave", true)); Assert.Equal(Fase.Codigo, m.Fase); Assert.Null(m.Secciones); Assert.Null(ajustes.Leer("dentro"));
         s.Reglas["/verify"] = () => (422, """{"error_code":"mfa_verification_failed","msg":"Invalid TOTP code entered"}"""); Assert.Contains("código", Espera(m.ComprobarCodigo("000000")).Texto); Assert.Equal(Fase.Codigo, m.Fase);
         s.Reglas.Clear(); Espera(m.ComprobarCodigo("123456")); Assert.Equal(Fase.Dentro, m.Fase);
     }

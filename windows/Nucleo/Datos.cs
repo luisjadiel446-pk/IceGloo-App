@@ -64,6 +64,7 @@ public record DatoExtension(string Key, System.Text.Json.Nodes.JsonNode? Value, 
 
 /// <summary>Un fallo con un texto que ya se puede enseñar.</summary>
 public class Explicado(string texto) : Exception(texto);
+public class SinRed() : Explicado("Esto necesita conexión a internet.");
 /// <summary>El servidor respondió con un error.</summary>
 public class ErrorServidor(string texto, int codigo) : Exception(texto) { public int Codigo => codigo; }
 
@@ -81,7 +82,9 @@ public interface IFuente
     Task<string?> Cambiado(string id);
     /// <summary>null si no se tiene permiso para escribir.</summary>
     Task<ProyectoLleno?> Guardar(string id, IReadOnlyDictionary<string, string> poner, IReadOnlyList<string> quitar, string? nombre, string? principal);
-    Task<ProyectoLleno> Crear(Contenido contenido, bool equipo);
+    Task<ProyectoLleno> Crear(Contenido contenido, bool equipo, string? id = null);
+    /// <summary>Tiene cambios que aún no han llegado al servidor.</summary>
+    bool SoloAqui(string id) => false;
     Task BorrarProyecto(string id);
     Task<Version[]> Versiones(string? proyecto, int cuantas);
     Task<ProyectoLleno?> Restaurar(long version);

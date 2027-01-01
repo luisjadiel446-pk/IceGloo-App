@@ -35,7 +35,7 @@ public class FuenteNube(Conexion sb) : IFuente
     public async Task<string?> Cambiado(string id) => (await sb.Filas<Cambiada>("ice_code_projects", $"select=updated_at&id=eq.{id}")).FirstOrDefault()?.UpdatedAt;
     public async Task<ProyectoLleno?> Guardar(string id, IReadOnlyDictionary<string, string> poner, IReadOnlyList<string> quitar, string? nombre, string? principal)
         => (await sb.Rpc<ProyectoLleno[]>("save_ice_project", new { p_id = id, p_set = poner, p_delete = quitar, p_name = nombre, p_main = principal })).FirstOrDefault();
-    public async Task<ProyectoLleno> Crear(Contenido c, bool equipo) => (await sb.Insertar<ProyectoLleno>("ice_code_projects", new { owner_id = Yo, name = c.Nombre, files = c.Archivos, main_file = c.Principal, is_team = equipo }, Campos))[0];
+    public async Task<ProyectoLleno> Crear(Contenido c, bool equipo, string? id = null) => (await sb.Insertar<ProyectoLleno>("ice_code_projects", new { id = id ?? Guid.NewGuid().ToString(), owner_id = Yo, name = c.Nombre, files = c.Archivos, main_file = c.Principal, is_team = equipo }, Campos))[0];
     public Task BorrarProyecto(string id) => sb.Borrar("ice_code_projects", $"id=eq.{id}");
     public Task<Version[]> Versiones(string? proyecto, int cuantas) => sb.Filas<Version>("ice_file_versions", $"select=id,project_id,path,saved_by,by_ai,created_at&order=id.desc&limit={cuantas}" + (proyecto == null ? "" : $"&project_id=eq.{proyecto}"));
     public async Task<ProyectoLleno?> Restaurar(long version) => (await sb.Rpc<ProyectoLleno[]>("restore_file_version", new { p_id = version })).FirstOrDefault();

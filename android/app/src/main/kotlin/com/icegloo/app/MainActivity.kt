@@ -23,6 +23,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -46,6 +49,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) recibir(intent)
+        AvisoDeVersion.programar(this)
         setContent {
             val oscuro = when (modelo.apariencia) { Apariencia.OSCURO -> true; Apariencia.CLARO -> false; Apariencia.SISTEMA -> isSystemInDarkTheme() }
             LaunchedEffect(oscuro) {
@@ -90,6 +94,9 @@ private fun Dentro(modelo: Modelo) {
         // Las pestañas de abajo no se acumulan: «atrás» vuelve a Inicio.
         camino = when { destino == ruta -> camino; destino == Ruta.INICIO -> listOf(destino); destino in PRINCIPALES -> listOf(Ruta.INICIO, destino); else -> (camino - destino) + destino }
     }
+    val permiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    // Se pide una sola vez, ya dentro de la cuenta. Si se dice que no, el aviso sale solo dentro de la app.
+    LaunchedEffect(Unit) { if (!AvisoDeVersion.puede(modelo.getApplication()) && modelo.pedirAvisos()) permiso.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
     val abrirProyecto = { id: String -> ir(Ruta.STUDIO); modelo.secciones?.taller?.abrir(id); Unit }
     val admin = modelo.cuenta?.admin == true
     val crea = modelo.cuenta?.crea == true
@@ -99,7 +106,7 @@ private fun Dentro(modelo: Modelo) {
     BackHandler(camino.size > 1) { camino = camino.dropLast(1) }
     LaunchedEffect(modelo.ficha) { if (modelo.ficha != null) { pagina = null; ir(Ruta.STORE) } }
     LaunchedEffect(ruta) { if (ruta == Ruta.AJUSTES) modelo.cargarSeguridad() }
-    Armazon(ruta, modelo.cuenta, modelo.versionNueva != null || modelo.resumen?.let { it.comandos.isNotEmpty() || it.invitaciones > 0 } == true, { camino = camino.dropLast(1) }, { buscando = true }, { avisos = true }, ir) {
+    Armazon(ruta, modelo.cuenta, modelo.versionNueva != null || modelo.resumen?.let { it.comandos.isNotEmpty() || it.invitaciones > 0 } == true, { camino = camino.dropLast(1) }, { buscando = true }, { avisos = true }, ir, modelo.sinRed, modelo.reconectando, modelo::probarRed) {
         val s = modelo.secciones
         when (it) {
             Ruta.INICIO -> Inicio(modelo.cuenta, modelo.resumen, modelo.cargando, modelo.fallo, modelo::cargar, abrirProyecto, ir, modelo.versionNueva.takeIf { modelo.avisaVersion }, modelo::dejarVersion) { modelo.secciones?.extensiones?.let { x -> paneles(x) } }
@@ -129,7 +136,7 @@ private fun Dentro(modelo: Modelo) {
 
 /** Cabecera, contenido y barra inferior. */
 @Composable
-fun Armazon(ruta: Ruta, cuenta: Cuenta?, hayAvisos: Boolean, volver: () -> Unit, buscar: () -> Unit, avisos: () -> Unit, ir: (Ruta) -> Unit, contenido: @Composable (Ruta) -> Unit) {
+fun Armazon(ruta: Ruta, cuenta: Cuenta?, hayAvisos: Boolean, volver: () -> Unit, buscar: () -> Unit, avisos: () -> Unit, ir: (Ruta) -> Unit, sinRed: Boolean = false, reconectando: Boolean = false, reconectar: () -> Unit = {}, contenido: @Composable (Ruta) -> Unit) {
     val c = LocalColores.current
     val principal = ruta in PRINCIPALES
     Column(Modifier.fillMaxSize().fondoIceGloo(c)) {
@@ -145,9 +152,10 @@ fun Armazon(ruta: Ruta, cuenta: Cuenta?, hayAvisos: Boolean, volver: () -> Unit,
                 Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { ir(Ruta.AJUSTES) }.semantics { contentDescription = "Tu cuenta" }, Alignment.Center) { Avatar(cuenta?.nombre.orEmpty(), cuenta?.foto, 34.dp) }
             }
             Raya()
+            AnimatedVisibility(sinRed) { SinConexion(reconectando, reconectar) }
         }
         AnimatedContent(ruta, Modifier.weight(1f).fillMaxWidth(), { (fadeIn() + slideInVertically { it / 24 }) togetherWith fadeOut() }, label = "pantalla") { actual ->
-            Box(Modifier.fillMaxSize().imePadding(), Alignment.TopCenter) { Box(Modifier.widthIn(max = 720.dp)) { contenido(actual) } }
+            Box(Modifier.fillMaxSize().imePadding(), Alignment.TopCenter) { Box(Modifier.widthIn(max = 720.dp)) { if (sinRed && actual in CON_RED) NecesitaRed(actual) else contenido(actual) } }
         }
         BarraFoco(PRINCIPALES.map { Pestana(it.nombre, it.icono) }, PRINCIPALES.indexOf(ruta).let { if (it < 0) PRINCIPALES.lastIndex else it }) { ir(PRINCIPALES[it]) }
     }

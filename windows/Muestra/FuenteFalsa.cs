@@ -33,7 +33,7 @@ public class FuenteFalsa : IFuente
         ServidorTiene = ServidorTiene with { Files = ServidorTiene.Files!.SetItems(poner).RemoveRange(quitar), Name = nombre ?? ServidorTiene.Name, MainFile = principal ?? ServidorTiene.MainFile, UpdatedAt = Logica.Momento(ServidorTiene.UpdatedAt).AddSeconds(1).ToString("O", CultureInfo.InvariantCulture) };
         return Da<ProyectoLleno?>(ServidorTiene with { Id = id });
     }
-    public Task<ProyectoLleno> Crear(Contenido c, bool equipo) { ServidorTiene = new("nuevo", "yo", c.Nombre, c.Archivos, c.Principal, equipo, Hace(0)); Hechos.Add("crear " + c.Nombre); return Da(ServidorTiene); }
+    public virtual Task<ProyectoLleno> Crear(Contenido c, bool equipo, string? id = null) { ServidorTiene = new("nuevo", "yo", c.Nombre, c.Archivos, c.Principal, equipo, Hace(0)); Hechos.Add("crear " + c.Nombre); return Da(ServidorTiene); }
     public Task BorrarProyecto(string id) => Hecho("borrar " + id);
     public Task<Version[]> Versiones(string? proyecto, int cuantas) => Da<Version[]>([new(3, "p1", "js/juego.js", "yo", true, Hace(300)), new(2, "p1", "index.html", "yo", false, Hace(4000)), new(1, "p3", "styles.css", "bea", false, Hace(90000))]);
     public Task<ProyectoLleno?> Restaurar(long version) => Da<ProyectoLleno?>(ServidorTiene);
@@ -102,7 +102,8 @@ public class FuenteFalsa : IFuente
     ];
     public List<Puesta> Puestas { get; } = [new("x1", ["perfil"]), new("x2", []), new("x3", ["grupos", "internet:api.ejemplo.com"])]; public Dictionary<(bool Comun, string Clave), System.Text.Json.Nodes.JsonNode> Guardado { get; } = [];
     public Task<Agregado[]> Extensiones() => Da(Extendidas);
-    public Task<Puesta[]> MisExtensiones() => Da(Puestas.ToArray());
+    public bool SinRed { get; set; }
+    public Task<Puesta[]> MisExtensiones() => SinRed ? throw new HttpRequestException("sin red") : Da(Puestas.ToArray());
     public Task AgregarExtension(string id, string[] permisos) { Puestas.RemoveAll(p => p.ExtensionId == id); Puestas.Add(new(id, permisos)); return Hecho($"agregar {id} {string.Join(",", permisos)}".Trim()); }
     public Task QuitarExtension(string id) { Puestas.RemoveAll(p => p.ExtensionId == id); return Hecho("quitar " + id); }
     public Task<Dictionary<string, string>> ArchivosExtension(string id) => Da(Extensible.Plantilla(id switch { "x4" => "panel", "x5" => "herramienta", _ => "seccion" }));

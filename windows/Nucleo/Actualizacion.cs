@@ -7,6 +7,7 @@ namespace IceGloo;
 public static class Actualizacion
 {
     public const string Descarga = "https://github.com/luisjadiel446-pk/IceGloo-App/releases/latest/download/IceGloo-Setup.exe";
+    public const string Pagina = "https://luisjadiel446-pk.github.io/icegGoo/";
     const string Ultima = "https://api.github.com/repos/luisjadiel446-pk/IceGloo-App/releases/latest";
 
     /// <summary>La última versión publicada, como «3.0.0 beta 8». Null si no se pudo saber o si no trae el instalador.</summary>

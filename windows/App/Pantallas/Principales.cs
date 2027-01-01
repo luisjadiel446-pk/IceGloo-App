@@ -77,12 +77,10 @@ public static partial class Pantallas
     static async Task Salir(Modelo m)
     {
         // Lo que se estaba escribiendo se guarda antes de salir.
-        if (m.Secciones?.Taller is { Estado: Estado.Pendiente or Estado.Guardando or Estado.Fallo } t)
-        {
-            var bien = false; try { bien = await t.Guardar().WaitAsync(TimeSpan.FromSeconds(8)); } catch (TimeoutException) { }
-            if (!bien) { Capas.Preguntar("¿Salir sin guardar?", "Hay cambios en Studio que no se han podido guardar. Si sales ahora, se pierden.", "Salir", () => _ = m.Salir()); return; }
-        }
-        await m.Salir();
+        if (await m.QuedaSinSubir()) { Capas.Preguntar("¿Salir sin subir los cambios?", "Hay cambios que solo están en este equipo. Si sales ahora, se pierden.", "Salir", () => _ = Irse(m)); return; }
+        await Irse(m);
+    }
+    static async Task Irse(Modelo m) { await m.Salir(); Visor.Bibliotecas.Vaciar();
     }
     static FrameworkElement Perfil(Modelo m)
     {
