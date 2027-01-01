@@ -38,6 +38,8 @@
     else if (data.type === "navigate") { app = Object.assign({}, app, { entry: String(data.path) }); show(); }
     else if (data.type === "error") say(String(data.message).slice(0, 300));
   });
+  // El botón «atrás» de Android. Una extensión puede usarlo para volver dentro de ella.
+  window.volver = () => { if (frame) frame.contentWindow.postMessage({ type: "back" }, "*"); };
   // La llama la app cuando la página está lista.
   window.abrir = (next) => { app = next; show(); };
 })();

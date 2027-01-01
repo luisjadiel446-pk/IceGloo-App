@@ -12,7 +12,18 @@ val COLORES_ASPECTO = listOf("fondo", "panel", "panelAlto", "campo", "linea", "t
 /** Los colores van como 0xAARRGGBB. */
 data class Paleta(val colores: Map<String, Long>, val brillo: Float)
 data class Aspecto(val oscuro: Paleta?, val claro: Paleta?)
-data class Extension(val nombre: String, val seccion: String?, val permisos: List<String>, val aspecto: Aspecto?)
+/** Las pesadas son las que traen una sección completa. [permisos] incluye los sitios de internet, como «internet:api.ejemplo.com». */
+data class Extension(val nombre: String, val seccion: String?, val permisos: List<String>, val aspecto: Aspecto?, val panel: String? = null, val herramienta: String? = null) {
+    /** La página que se abre al probarla. */
+    val pagina get() = seccion ?: panel ?: herramienta
+}
+
+private const val INTERNET = "internet:"
+private val SITIO_WEB = Regex("""(\*\.)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]""")
+fun esInternet(permiso: String) = permiso.startsWith(INTERNET)
+fun sitios(permisos: Collection<String>) = permisos.filter(::esInternet).map { it.removePrefix(INTERNET) }
+fun sitioPermitido(sitio: String?, permitidos: Collection<String>) = sitio != null && permitidos.any { it == "*" || it == sitio || it.startsWith("*.") && sitio.endsWith(it.drop(1)) }
+fun detallePermiso(p: String) = when { p == "$INTERNET*" -> "Conectarse a cualquier sitio de internet"; esInternet(p) -> "Conectarse a " + p.removePrefix(INTERNET); else -> PERMISOS[p] ?: p }
 
 private fun JsonElement?.texto() = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
 
@@ -53,9 +64,25 @@ fun leerExtension(archivos: Map<String, String>): Extension {
     if (o["version"].texto().orEmpty().length > 20) throw Explicado("«version» admite 20 letras como máximo.")
     val permisos = when (val p = o["permisos"]) { null -> emptyList(); is JsonArray -> p.map { it.texto().orEmpty() }; else -> throw Explicado("«permisos» tiene que ser una lista.") }
     permisos.firstOrNull { it !in PERMISOS }?.let { throw Explicado("El permiso «$it» no existe. Valen: ${PERMISOS.keys.joinToString(", ")}.") }
-    val seccion = o["seccion"].texto()
-    if (seccion != null && seccion !in archivos) throw Explicado("«seccion» apunta a «$seccion», que no existe.")
+    val internet = when (val p = o["internet"]) { null -> emptyList(); is JsonArray -> p.map { it.texto().orEmpty().lowercase() }; else -> throw Explicado("«internet» tiene que ser una lista.") }
+    internet.firstOrNull { it != "*" && !SITIO_WEB.matches(it) }?.let { throw Explicado("«$it» no es un sitio válido. Escribe solo el nombre, como api.ejemplo.com.") }
+    fun pagina(clave: String) = o[clave].texto()?.also { if (it !in archivos) throw Explicado("«$clave» apunta a «$it», que no existe.") }
+    val seccion = pagina("seccion"); val panel = pagina("panel"); val herramienta = pagina("herramienta")
+    when (o["tipo"].texto()) {
+        "ligera" -> if (seccion != null) throw Explicado("Una extensión ligera no lleva «seccion». Usa «panel» o «herramienta», o cambia «tipo» a «pesada».")
+        "pesada" -> if (seccion == null) throw Explicado("Una extensión pesada necesita «seccion»: la página que se abre.")
+        null -> if ("tipo" in o) throw Explicado("«tipo» tiene que ser «ligera» o «pesada».")
+        else -> throw Explicado("«tipo» tiene que ser «ligera» o «pesada».")
+    }
+    val alto = o["alto"]
+    if (alto != null && (alto as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull !in 80..480) throw Explicado("«alto» tiene que ser un número entre 80 y 480.")
+    o["icono"]?.let { i ->
+        val dibujo = archivos[i.texto().orEmpty()] ?: throw Explicado("«icono» apunta a un archivo que no existe.")
+        if (!Regex("data:image/(png|jpeg|webp);base64,.+").matches(dibujo) || dibujo.length > 40_000) throw Explicado("«icono» tiene que ser una imagen PNG, JPG o WebP de 30 KB como máximo.")
+    }
     val aspecto = leerAspecto(o["tema"])
-    if (seccion == null && aspecto == null) throw Explicado("Añade «seccion», «tema» o los dos: así la extensión no hace nada.")
-    return Extension(nombre, seccion, permisos.distinct(), aspecto)
+    if (seccion == null && aspecto == null && panel == null && herramienta == null) throw Explicado("Añade «tema», «panel», «herramienta» o «seccion»: así la extensión no hace nada.")
+    val todos = (permisos + internet.map { INTERNET + it }).distinct()
+    if (todos.size > 30) throw Explicado("Son demasiados permisos y sitios. El máximo es 30.")
+    return Extension(nombre, seccion, todos, aspecto, panel, herramienta)
 }

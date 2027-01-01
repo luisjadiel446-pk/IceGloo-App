@@ -66,7 +66,18 @@ data class Agente(val id: String, val alias: String, val rol: String = "", val c
 @Serializable data class Agregado(
     val id: String, val name: String, val description: String = "", val version: String = "", val permissions: List<String> = emptyList(),
     val section: String? = null, val theme: JsonObject? = null, val published: Boolean = true,
+    val kind: String = if (section != null) "pesada" else "ligera", val panel: String? = null, @SerialName("panel_height") val alto: Int = 180, val tool: String? = null,
+    val icon: String? = null, @SerialName("fullscreen") val completa: Boolean = false, @SerialName("owner_id") val dueno: String = "",
+) { val pesada get() = kind == "pesada" }
+/** Lo que un desarrollador ha mandado a revisar. */
+@Serializable data class Envio(
+    val id: String, val name: String, val description: String = "", val version: String = "", val permissions: List<String> = emptyList(), val kind: String = "ligera",
+    val section: String? = null, val panel: String? = null, val tool: String? = null, val status: String = "pendiente", @SerialName("note") val nota: String = "",
+    @SerialName("owner_id") val dueno: String = "", @SerialName("updated_at") val fecha: String = "",
 )
+@Serializable data class Desarrollador(val username: String, @SerialName("created_at") val desde: String)
+/** El registro en una extensión: su identificador solo vale en ella y el código, una vez. */
+@Serializable data class Registro(val id: String, val codigo: String)
 @Serializable data class Puesta(@SerialName("extension_id") val extension: String, val granted: List<String>)
 @Serializable data class DatoExtension(val key: String, val value: JsonElement, val author: String? = null, val mine: Boolean, @SerialName("updated_at") val fecha: String)
 
@@ -153,7 +164,14 @@ interface Fuente {
     suspend fun leerDatos(id: String, comun: Boolean, clave: String, exacta: Boolean): List<DatoExtension>
     /** Con JsonNull se borra. */
     suspend fun escribirDato(id: String, comun: Boolean, clave: String, valor: JsonElement)
-    suspend fun publicarExtension(proyecto: String)
+    /** true si ya está en la Store; false si queda esperando revisión. */
+    suspend fun publicarExtension(proyecto: String): Boolean
+    suspend fun entrarExtension(id: String, aceptar: Boolean): Registro?
+    suspend fun envios(): List<Envio>
+    suspend fun archivosEnvio(id: String): Map<String, String>
+    suspend fun revisarEnvio(id: String, bien: Boolean, nota: String)
+    suspend fun desarrolladores(): List<Desarrollador>
+    suspend fun ponerDesarrollador(usuario: String, si: Boolean)
     suspend fun retirarExtension(id: String)
 
     suspend fun terminales(): List<SesionTerminal>

@@ -68,8 +68,8 @@ class PantallasTest {
     }
     @Composable private fun marco(ruta: Ruta, parte: Int = 0) = Armazon(ruta, cuenta, true, {}, {}, {}, {}) {
         when (it) { Ruta.INICIO -> Inicio(cuenta, resumen, false, null, {}, {}, {}); Ruta.PLANES -> Planes(); Ruta.MAS -> Mas(cuenta.copy(admin = true), EXTENSIONES.take(1), {}, {}); Ruta.AJUSTES -> Ajustes(cuenta, Apariencia.OSCURO, nada); 
-            Ruta.STUDIO -> Studio(s.taller, s.extensiones, {}, {}); Ruta.STORE -> Store(s.tienda, s.extensiones, false, {}) {}; Ruta.EXTENSIONES -> ExtensionesPantalla(s.extensiones, true, {}) {}; Ruta.BIBLIOTECA -> BibliotecaPantalla(s.biblioteca, {}, {}, {}, parte); Ruta.GRUPOS -> GruposPantalla(s.grupos, {}, parte)
-            Ruta.CHAT -> ChatIA(s.equipo, {}, parte); Ruta.COLABORAR -> ColaborarPantalla(s.colaborar, {}) {}; Ruta.CONECTORES -> ConectoresPantalla(s.conectores); Ruta.TERMUX -> TermuxPantalla(s.termux); Ruta.NOVEDADES -> NovedadesPantalla(); Ruta.ADMIN -> AdminPantalla(s.admin) }
+            Ruta.STUDIO -> Studio(s.taller, s.extensiones, true, true, {}, {}); Ruta.STORE -> Store(s.tienda, s.extensiones, false, {}) {}; Ruta.EXTENSIONES -> ExtensionesPantalla(s.extensiones, false, true, {}, {}) {}; Ruta.BIBLIOTECA -> BibliotecaPantalla(s.biblioteca, {}, {}, {}, parte); Ruta.GRUPOS -> GruposPantalla(s.grupos, {}, parte)
+            Ruta.CHAT -> ChatIA(s.equipo, {}, parte); Ruta.COLABORAR -> ColaborarPantalla(s.colaborar, {}) {}; Ruta.CONECTORES -> ConectoresPantalla(s.conectores); Ruta.TERMUX -> TermuxPantalla(s.termux); Ruta.NOVEDADES -> NovedadesPantalla(); Ruta.ADMIN -> AdminPantalla(s.admin, {}) }
     }
 
     @Test fun portada() = foto("1-portada") { Acceso(acceso, null, true) }
@@ -104,6 +104,8 @@ class PantallasTest {
     @Test @Config(qualifiers = "w360dp-h1200dp-xhdpi") fun termux() = foto("36-termux") { marco(Ruta.TERMUX) }
     @Test @Config(qualifiers = "w360dp-h900dp-xhdpi") fun extensiones() = foto("39-extensiones") { marco(Ruta.EXTENSIONES) }
     @Test fun fichaExtension() { s.extensiones.cargar(); foto("40-ficha-extension") { Tarjeta { androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)) { DetalleExtension(s.extensiones, EXTENSIONES[2], false, {}) {} } } } }
+    @Test @Config(qualifiers = "w360dp-h1000dp-xhdpi") fun revisarExtensiones() { s.admin.ver(com.icegloo.app.secciones.PestanaAdmin.EXTENSIONES); foto("42-revisar-extensiones") { marco(Ruta.ADMIN) } }
+    @Test fun permiso() = foto("43-permiso") { Armazon(Ruta.INICIO, cuenta, false, {}, {}, {}, {}) {}; Preguntar(Pregunta("¿Registrarte en «Notas»?", "Recibe tu nombre, tu usuario, tu foto y un identificador que solo vale para ella. No recibe tu correo ni tu contraseña.", "Registrarme", false) {}) {} }
     @Test fun aspecto() { s.extensiones.cargar(); val a = leerAspecto(EXTENSIONES[1].theme); regla.setContent { TemaIceGloo(true, a) { marco(Ruta.INICIO) } }; regla.mainClock.advanceTimeBy(2000); regla.onRoot().captureRoboImage("build/pantallas/41-aspecto.png") }
     @Test fun aspectoClaro() { val a = leerAspecto(EXTENSIONES[1].theme); regla.setContent { TemaIceGloo(false, a) { marco(Ruta.INICIO) } }; regla.mainClock.advanceTimeBy(2000); regla.onRoot().captureRoboImage("build/pantallas/41-aspecto-claro.png") }
     @Test fun novedades() = foto("37-novedades") { marco(Ruta.NOVEDADES) }

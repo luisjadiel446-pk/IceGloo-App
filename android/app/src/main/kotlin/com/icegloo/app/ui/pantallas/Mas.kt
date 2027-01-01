@@ -49,14 +49,14 @@ fun Mas(cuenta: Cuenta?, extensiones: List<Agregado>, abrir: (Agregado) -> Unit,
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
                 Avatar(cuenta.nombre, cuenta.foto, 48.dp)
                 Column(Modifier.weight(1f)) { Text(cuenta.nombre, color = c.texto, style = Letra.seccion, maxLines = 1, overflow = TextOverflow.Ellipsis); Text("@" + cuenta.perfil.username, color = c.suave, style = Letra.menor) }
-                if (cuenta.admin) Chapa("Administrador")
+                if (cuenta.crea) Chapa(if (cuenta.admin) "Administrador" else "Dev")
                 Icon(Iconos.Chevron, null, Modifier.size(20.dp), c.suave)
             }
         }
         val sitios = Ruta.entries.filter { it !in PRINCIPALES && (it != Ruta.ADMIN || cuenta?.admin == true) }.map { r -> Hueco(r.nombre, r.detalle, r.icono) { ir(r) } }
         // Las secciones de las extensiones van junto a la suya.
         val donde = sitios.indexOfFirst { it.nombre == Ruta.EXTENSIONES.nombre } + 1
-        (sitios.take(donde) + extensiones.map { e -> Hueco(e.name, "Extensión", Iconos.Pieza) { abrir(e) } } + sitios.drop(donde)).chunked(2).forEach { par ->
+        (sitios.take(donde) + extensiones.map { e -> Hueco(e.name, "Extensión pesada", Iconos.Pieza) { abrir(e) } } + sitios.drop(donde)).chunked(2).forEach { par ->
             Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {
                 par.forEach { r ->
                     Tarjeta(Modifier.weight(1f).fillMaxHeight(), alPulsar = r.abrir) {

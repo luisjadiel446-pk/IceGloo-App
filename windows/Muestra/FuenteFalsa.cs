@@ -96,17 +96,26 @@ public class FuenteFalsa : IFuente
     [
         new("x1", "Notas", "Notas para ti y un tablón para todos los que la usan.", "1.0", ["perfil"], "index.html", null),
         new("x2", "Aurora", "Verdes y violetas para toda la app.", "1.0", [], null, System.Text.Json.Nodes.JsonNode.Parse(Extensible.Plantilla("aspecto")[Extensible.Ficha])!["tema"]!.ToJsonString()),
-        new("x3", "Panel de grupos", "Tareas y calendario para cada grupo.", "2.1", ["grupos", "perfil"], "index.html", null),
+        new("x3", "Panel de grupos", "Tareas y calendario para cada grupo.", "2.1", ["grupos", "internet:api.ejemplo.com", "perfil"], "index.html", null, Icon: Extensible.Plantilla("seccion")["icono.png"]),
+        new("x4", "El tiempo", "La temperatura de tu ciudad, en Inicio.", "1.0", ["internet:api.open-meteo.com"], null, null, Panel: "index.html", PanelHeight: 150),
+        new("x5", "Revisor", "Avisa de lo que conviene arreglar en un proyecto.", "1.0", ["proyectos"], null, null, Tool: "index.html"),
     ];
-    public List<Puesta> Puestas { get; } = [new("x1", ["perfil"]), new("x2", [])]; public Dictionary<(bool Comun, string Clave), System.Text.Json.Nodes.JsonNode> Guardado { get; } = [];
+    public List<Puesta> Puestas { get; } = [new("x1", ["perfil"]), new("x2", []), new("x3", ["grupos", "internet:api.ejemplo.com"])]; public Dictionary<(bool Comun, string Clave), System.Text.Json.Nodes.JsonNode> Guardado { get; } = [];
     public Task<Agregado[]> Extensiones() => Da(Extendidas);
     public Task<Puesta[]> MisExtensiones() => Da(Puestas.ToArray());
     public Task AgregarExtension(string id, string[] permisos) { Puestas.RemoveAll(p => p.ExtensionId == id); Puestas.Add(new(id, permisos)); return Hecho($"agregar {id} {string.Join(",", permisos)}".Trim()); }
     public Task QuitarExtension(string id) { Puestas.RemoveAll(p => p.ExtensionId == id); return Hecho("quitar " + id); }
-    public Task<Dictionary<string, string>> ArchivosExtension(string id) => Da(Extensible.Plantilla("seccion"));
+    public Task<Dictionary<string, string>> ArchivosExtension(string id) => Da(Extensible.Plantilla(id switch { "x4" => "panel", "x5" => "herramienta", _ => "seccion" }));
     public Task<DatoExtension[]> LeerDatos(string id, bool comun, string clave, bool exacta) => Da(Guardado.Where(d => d.Key.Comun == comun && (exacta ? d.Key.Clave == clave : d.Key.Clave.StartsWith(clave))).Select(d => new DatoExtension(d.Key.Clave, d.Value, "ana_01", true, Hace(1))).ToArray());
     public Task EscribirDato(string id, bool comun, string clave, System.Text.Json.Nodes.JsonNode? valor) { if (valor == null) Guardado.Remove((comun, clave)); else Guardado[(comun, clave)] = valor; return Task.CompletedTask; }
-    public Task PublicarExtension(string proyecto) => Hecho("publicar extensión " + proyecto);
+    public async Task<bool> PublicarExtension(string proyecto) { await Hecho("publicar extensión " + proyecto); return !Revisa; }
+    public bool Revisa { get; set; } public Registro? Registrado { get; set; }
+    public Task<Registro?> EntrarExtension(string id, bool aceptar) { if (aceptar) Registrado ??= new("r-" + id, "c1"); return Da(Registrado); }
+    public Task<Envio[]> Envios() => Da<Envio[]>([new("v1", "Radio Norte", "Emisoras del norte en directo.", "0.3", ["internet:api.radio.com", "perfil"], "pesada", "pendiente", "", "leo", Hace(3000)), new("v2", "Marea", "Azules suaves.", "1.0", [], "ligera", "rechazado", "El texto se lee mal en claro.", "yo", Hace(9000))]);
+    public Task<Dictionary<string, string>> ArchivosEnvio(string id) => Da(Extensible.Plantilla("seccion"));
+    public Task RevisarEnvio(string id, bool bien, string nota) => Hecho($"revisar {id} {bien} {nota}".Trim());
+    public Task<Desarrollador[]> Desarrolladores() => Da<Desarrollador[]>([new("leo_dev", Hace(400000))]);
+    public Task PonerDesarrollador(string usuario, bool si) => Hecho($"dev {usuario} {si}");
     public Task RetirarExtension(string id) => Hecho("retirar extensión " + id);
 
     public Task<SesionTerminal[]> Terminales() => Da<SesionTerminal[]>([new("p1", false, DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture))]);

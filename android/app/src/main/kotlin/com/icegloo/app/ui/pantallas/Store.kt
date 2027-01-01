@@ -47,6 +47,7 @@ fun Store(t: Tienda, x: Extensiones, admin: Boolean, ver: (EnVisor) -> Unit, abr
     val c = LocalColores.current
     val abrir = LocalUriHandler.current; val contexto = LocalContext.current; val ambito = rememberCoroutineScope()
     var apartado by rememberSaveable { mutableIntStateOf(0) }
+    var clase by rememberSaveable { mutableIntStateOf(0) }
     var busca by rememberSaveable { mutableStateOf("") }
     var abierta by remember { mutableStateOf<String?>(null) }
     var extension by rememberSaveable { mutableStateOf<String?>(null) }
@@ -59,15 +60,16 @@ fun Store(t: Tienda, x: Extensiones, admin: Boolean, ver: (EnVisor) -> Unit, abr
     } }
     val filtro = APARTADOS[apartado].first
     val vistas = t.todas.filter { (when (filtro) { null -> true; "mias" -> it.dueno == t.yo; else -> it.category == filtro }) && "${it.title} ${it.description}".contains(busca.trim(), true) }
-    val extensiones = if (filtro != null && filtro != "extensiones") emptyList() else x.todas.filter { it.published && "${it.name} ${it.description}".contains(busca.trim(), true) }
+    val extensiones = if (filtro != null && filtro != "extensiones") emptyList() else x.todas.filter { it.published && (filtro == null || clase == 0 || it.pesada == (clase == 2)) && "${it.name} ${it.description}".contains(busca.trim(), true) }
     val usar = { p: Publicacion -> if (esDescarga(p.category)) runCatching { abrir.openUri(t.enlaceApk(p)) } else t.abrir(p, ver) }
     Pagina(t, "Store", "Páginas, juegos y apps de la comunidad.") {
         item { Campo(busca, { busca = it }, "Buscar en la Store", pista = "Nombre o descripción", accion = ImeAction.Search) }
         item { Filtros(APARTADOS.map { it.second }, apartado) { apartado = it } }
         if (filtro == "apk" || filtro == "mias") item { Boton("Publicar un APK", Modifier.fillMaxWidth(), Tono.BORDE, Iconos.Subir) { elegirApk.launch("*/*") } }
+        if (filtro == "extensiones") item { Selector(listOf("Todas", "Ligeras", "Pesadas"), clase) { clase = it } }
         if (filtro == "extensiones" && x.aviso?.error == true) item { AvisoLinea(x.aviso) }
         items(extensiones, { "e-" + it.id }) { e -> FilaExtension(x, e) { extension = e.id } }
-        if (vistas.isEmpty() && extensiones.isEmpty()) item { Vacio(Iconos.Store, if (busca.isBlank()) "Aún no hay nada aquí" else "Nada coincide con «$busca»", if (busca.isBlank()) { if (filtro == "extensiones") "Las publica administración. Vuelve pronto." else "Publica tu proyecto desde Studio." } else "Prueba con otra palabra.") }
+        if (vistas.isEmpty() && extensiones.isEmpty()) item { Vacio(Iconos.Store, if (busca.isBlank()) "Aún no hay nada aquí" else "Nada coincide con «$busca»", if (busca.isBlank()) { if (filtro == "extensiones") "Las crean los desarrolladores de IceGloo. Vuelve pronto." else "Publica tu proyecto desde Studio." } else "Prueba con otra palabra.") }
         items(vistas, Publicacion::id) { p ->
             Tarjeta(Modifier.fillMaxWidth(), alPulsar = { abierta = p.id }) {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {

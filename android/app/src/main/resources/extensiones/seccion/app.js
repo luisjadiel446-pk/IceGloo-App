@@ -24,7 +24,7 @@ function fila(caja, dato, mia) {
 }
 
 async function pintar() {
-  const [notas, tablon] = await Promise.all([IceGloo.datos.lista(), IceGloo.comun.lista()]);
+  const [notas, tablon] = await Promise.all([IceGloo.datos.lista("nota-"), IceGloo.comun.lista("nota-")]);
   $("notas").replaceChildren(...notas.map((dato) => fila(IceGloo.datos, dato, true)));
   $("tablon").replaceChildren(...tablon.map((dato) => fila(IceGloo.comun, dato, dato.mio)));
 }
@@ -39,9 +39,19 @@ function alEnviar(id, caja) {
 alEnviar("nueva", IceGloo.datos);
 alEnviar("mensaje", IceGloo.comun);
 
-intenta(async () => {
-  const yo = await IceGloo.perfil();
-  $("saludo").textContent = "Notas de " + yo.nombre;
+// Pide permiso para registrarte con tu cuenta. La segunda vez entra sin preguntar.
+// «yo.id» es siempre el mismo para esta persona en esta extensión. «yo.codigo» sirve para que tu servidor lo compruebe.
+async function entrar() {
+  const yo = await IceGloo.entrar();
+  $("nombre").textContent = yo.nombre;
   if (yo.foto) { $("foto").src = yo.foto; $("foto").hidden = false; }
+  $("entrar").hidden = true;
+  $("yo").hidden = false;
+  await IceGloo.datos.guardar("registro", true);
+}
+$("entrar").onclick = () => intenta(entrar);
+
+intenta(async () => {
   await pintar();
+  if (await IceGloo.datos.leer("registro")) await entrar();
 });

@@ -32,8 +32,10 @@ enum class Apariencia { SISTEMA, OSCURO, CLARO }
 
 data class Cuenta(
     val perfil: Perfil, val foto: String?, val correo: String, val correoPendiente: String? = null, val tieneClave: Boolean = true, val google: Boolean = false,
-    val admin: Boolean = false, val dosPasos: Boolean? = null, val sesiones: List<Sesion>? = null, val espacio: Long? = null,
+    val admin: Boolean = false, val dev: Boolean = false, val dosPasos: Boolean? = null, val sesiones: List<Sesion>? = null, val espacio: Long? = null,
 ) {
+    /** Puede crear extensiones. */
+    val crea get() = admin || dev
     val nombre get() = perfil.nombre.ifBlank { perfil.username }
 }
 
@@ -52,7 +54,9 @@ interface AccionesCuenta {
     fun salir()
 }
 
-class Modelo(app: Application) : AndroidViewModel(app), AccionesCuenta {
+open class Modelo(app: Application) : AndroidViewModel(app), AccionesCuenta {
+    /** Una extensión abierta aparte solo necesita la sesión, no lo que se ve en Inicio. */
+    protected open val entera get() = true
     private val nube = (app as IceApp).nube
     private val ajustes = app.getSharedPreferences("icegloo", Context.MODE_PRIVATE)
 
@@ -98,7 +102,7 @@ class Modelo(app: Application) : AndroidViewModel(app), AccionesCuenta {
         avisoAcceso = null
         val primera = fase != Fase.DENTRO || cuenta == null
         fase = Fase.DENTRO
-        if (primera) { cargar(); secciones?.extensiones?.cargar(callada = true) }
+        if (primera) { if (entera) cargar(); secciones?.extensiones?.cargar(callada = true) }
     }
 
     private fun vaciar() { carga?.cancel(); vida?.cancel(); vida = null; secciones = null; persona = null; cuenta = null; resumen = null; fallo = null; cargando = false }
@@ -118,7 +122,7 @@ class Modelo(app: Application) : AndroidViewModel(app), AccionesCuenta {
         val perfil = nube.perfil()
         val usuario = nube.usuario ?: return
         val antes = cuenta
-        cuenta = Cuenta(perfil, nube.foto(perfil.avatar), usuario.email.orEmpty(), usuario.newEmail, nube.tieneClave, nube.tieneGoogle, antes?.admin ?: nube.esAdmin(), antes?.dosPasos, antes?.sesiones, antes?.espacio)
+        cuenta = Cuenta(perfil, nube.foto(perfil.avatar), usuario.email.orEmpty(), usuario.newEmail, nube.tieneClave, nube.tieneGoogle, antes?.admin ?: nube.esAdmin(), nube.esDev(), antes?.dosPasos, antes?.sesiones, antes?.espacio)
     }
 
     /** Lo que solo hace falta en Ajustes. */

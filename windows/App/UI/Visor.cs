@@ -20,6 +20,21 @@ public sealed partial class Visor : Grid
     public event Action<bool>? PideTodo;
 
     public Visor(EnVisor pagina) { this.pagina = pagina; Children.Add(web); web.DefaultBackgroundColor = Windows.UI.Color.FromArgb(255, 255, 255, 255); web.Nombrar("Página " + pagina.Titulo); Loaded += Empezar; }
+    static readonly string Fotos = Servidor.Url + "/storage/v1/object/public/avatars/";
+    // Las preguntas salen de una en una: Windows no deja abrir dos a la vez en la misma ventana.
+    static readonly SemaphoreSlim turno = new(1, 1); ContentDialog? pregunta;
+    async Task<bool> Preguntar(Consulta c)
+    {
+        await turno.WaitAsync();
+        try
+        {
+            if (cerrado || XamlRoot == null) return false;
+            pregunta = new ContentDialog { XamlRoot = XamlRoot, Title = Texto(c.Titulo, Letra.Seccion), Content = Texto(c.Detalle, color: C.Suave), PrimaryButtonText = c.Boton, CloseButtonText = "Cancelar", Background = B(C.Panel), RequestedTheme = C.Oscuro ? ElementTheme.Dark : ElementTheme.Light };
+            return await pregunta.ShowAsync() == ContentDialogResult.Primary;
+        }
+        catch (System.Runtime.InteropServices.COMException x) { Equipo.Apuntar(x); return false; }
+        finally { pregunta = null; turno.Release(); }
+    }
     async void Empezar(object s, RoutedEventArgs e)
     {
         Loaded -= Empezar;
@@ -28,7 +43,7 @@ public sealed partial class Visor : Grid
         catch (Exception) { }
     }
     /// <summary>Solo las extensiones pueden hablar con la app.</summary>
-    void Ir() { web.CoreWebView2.Settings.IsWebMessageEnabled = pagina.Puente != null; web.CoreWebView2.Navigate($"https://{Sitio}/visor.html"); }
+    void Ir() { if (pagina.Puente is { } p) p.Preguntar = Preguntar; web.CoreWebView2.Settings.IsWebMessageEnabled = pagina.Puente != null; web.CoreWebView2.Navigate($"https://{Sitio}/visor.html"); }
     static async Task Preparar(WebView2 web)
     {
         entorno ??= CoreWebView2Environment.CreateWithOptionsAsync(null, CarpetaPaginas, new()).AsTask();
@@ -44,13 +59,15 @@ public sealed partial class Visor : Grid
         static bool Propia(string u) => Uri.TryCreate(u, UriKind.Absolute, out var x) && x.Host == Sitio;
         c.NavigationStarting += (_, e) => { abierta = false; if (Propia(e.Uri)) return; e.Cancel = true; if (e.IsUserInitiated) Equipo.Abrir(e.Uri); };
         c.FrameNavigationStarting += (_, e) => { if (!Web(e.Uri) && e.Uri is not ("about:blank" or "about:srcdoc") && !e.Uri.StartsWith("blob:") && !e.Uri.StartsWith("data:")) e.Cancel = true; };
+        // La lista de sitios aceptados la aplica la propia página; aquí, que tampoco se vaya entera a otro.
+        c.FrameNavigationStarting += (_, e) => { if (pagina.Puente is { } p && !p.Sitios.Contains("*") && Web(e.Uri) && !Propia(e.Uri) && !(Uri.TryCreate(e.Uri, UriKind.Absolute, out var u) && u.Scheme == "https" && Extensible.SitioPermitido(u.Host, p.Sitios))) e.Cancel = true; };
         // Un enlace hacia fuera se abre en el navegador, y solo si se ha pulsado.
         c.NewWindowRequested += (_, e) => { e.Handled = true; if (e.IsUserInitiated) Equipo.Abrir(e.Uri); };
         c.PermissionRequested += (_, e) => { e.State = CoreWebView2PermissionState.Deny; e.Handled = true; };
         c.DownloadStarting += (_, e) => { e.Cancel = true; e.Handled = true; };
         c.ContainsFullScreenElementChanged += (_, _) => PideTodo?.Invoke(c.ContainsFullScreenElement);
         c.ProcessFailed += (_, e) => { if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.BrowserProcessExited or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive) Decir("La página se quedó sin memoria o dejó de responder, y se cerró."); };
-        c.NavigationCompleted += async (_, e) => { if (abierta || !e.IsSuccess || cerrado) return; abierta = true; await c.ExecuteScriptAsync("abrir(" + JsonSerializer.Serialize(new { id = pagina.Id, entry = pagina.Principal, files = pagina.Archivos, extension = pagina.Puente == null ? null : new { oscuro = C.Oscuro, colores = C.ParaWeb() } }) + ")"); };
+        c.NavigationCompleted += async (_, e) => { if (abierta || !e.IsSuccess || cerrado) return; abierta = true; await c.ExecuteScriptAsync("abrir(" + JsonSerializer.Serialize(new { id = pagina.Id, entry = pagina.Principal, files = pagina.Archivos, extension = pagina.Puente == null ? null : new { oscuro = C.Oscuro, colores = C.ParaWeb(), internet = pagina.Puente.Sitios, fotos = Fotos } }) + ")"); };
         // Lo recibe solo el documento de la app, que está fuera del marco donde corre la extensión.
         c.WebMessageReceived += async (_, e) =>
         {
@@ -62,7 +79,7 @@ public sealed partial class Visor : Grid
     void Decir(string texto) { Cerrar(); Children.Clear(); Children.Add(new Border { Background = B(C.Campo), Padding = new(32), Child = Texto(texto, color: C.Suave, donde: TextAlignment.Center) }); }
     /// <summary>Vuelve a empezar con otros archivos.</summary>
     public void Cambiar(EnVisor otra) { pagina = otra; if (!cerrado && web.CoreWebView2 != null) Ir(); }
-    public void Cerrar() { if (cerrado) return; cerrado = true; try { web.Close(); } catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidOperationException) { } }
+    public void Cerrar() { if (cerrado) return; cerrado = true; pregunta?.Hide(); try { web.Close(); } catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidOperationException) { } }
 #if MUESTRA
     public Task<string> Probar(string js) => web.CoreWebView2.ExecuteScriptAsync(js).AsTask();
 #endif
@@ -92,6 +109,7 @@ public sealed partial class Visor : Grid
         }
         v.PideTodo += Todo; capa.KeyDown += (_, e) => { if (e.Key == VirtualKey.F11) { e.Handled = true; Todo(!completa); } else if (e.Key == VirtualKey.Escape && completa) { e.Handled = true; Todo(false); } };
         capa.Loaded += (_, _) => { Ventana.Arrastre(arrastre); if (p.Completa) Todo(true); };
+        if (p.Puente is { } puente) puente.Cerrar = () => cerrar();
         cerrar = Capas.Encima(capa, () => { Todo(false); v.Cerrar(); Ventana.Arrastre(null); });
         return v;
     }

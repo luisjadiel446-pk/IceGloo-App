@@ -75,15 +75,16 @@ private fun Ventana(alCerrar: () -> Unit, contenido: @Composable ColumnScope.() 
     Column(Modifier.fillMaxWidth().clip(Redondo).background(c.panel).border(1.dp, c.linea, Redondo).verticalScroll(rememberScrollState()).padding(20.dp), Arrangement.spacedBy(14.dp), content = contenido)
 }
 
-data class Pregunta(val titulo: String, val detalle: String, val boton: String, val peligro: Boolean = true, val si: () -> Unit)
+data class Pregunta(val titulo: String, val detalle: String, val boton: String, val peligro: Boolean = true, val no: () -> Unit = {}, val si: () -> Unit)
 @Composable
 fun Preguntar(p: Pregunta?, alCerrar: () -> Unit) {
     if (p == null) return
     val c = LocalColores.current
-    Ventana(alCerrar) {
+    val dejarlo = { alCerrar(); p.no() }
+    Ventana(dejarlo) {
         Text(p.titulo, color = c.texto, style = Letra.seccion); Text(p.detalle, color = c.suave, style = Letra.cuerpo)
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
-            Boton("Cancelar", Modifier.weight(1f), Tono.BORDE, alPulsar = alCerrar)
+            Boton("Cancelar", Modifier.weight(1f), Tono.BORDE, alPulsar = dejarlo)
             Boton(p.boton, Modifier.weight(1f), if (p.peligro) Tono.PELIGRO else Tono.PRINCIPAL) { alCerrar(); p.si() }
         }
     }

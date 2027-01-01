@@ -16,12 +16,16 @@ namespace IceGloo;
 public static partial class Programa
 {
     static readonly string Id = "IceGloo-" + Equipo.Carpeta.Replace(' ', '-') + "-" + Environment.UserName;
+    /// <summary>Así llega la orden de abrir una extensión sola, desde su icono.</summary>
+    public const string Aparte = "extension:";
     [LibraryImport("user32.dll")] private static partial int AllowSetForegroundWindow(int proceso);
 
     [STAThread]
     public static int Main(string[] args)
     {
         var orden = args.FirstOrDefault(a => a.StartsWith("icegloo://", StringComparison.OrdinalIgnoreCase)) ?? "";
+        if (args is ["--quitar-accesos"]) { EnEscritorio.QuitarTodos(); return 0; }
+        if (args is ["--extension", var cual] && Guid.TryParse(cual, out var id)) orden = Aparte + id;
         using var unica = new Mutex(true, @"Local\" + Id, out var primera);
         if (!primera) { Mandar(orden); return 0; }
         AppDomain.CurrentDomain.UnhandledException += (_, e) => { if (e.ExceptionObject is Exception x) Equipo.Apuntar(x); };
@@ -73,8 +77,14 @@ public sealed partial class App : Application, IXamlMetadataProvider
 #else
         var ajustes = new Guardado("ajustes.json", false); var cx = new Conexion(new Guardado("sesion.bin", true), Equipo.Agente);
         var m = new Modelo(new Nube(cx, new FuenteNube(cx)), ajustes);
-        Ventana.Abrir(m, ajustes); _ = m.Empezar(); if (orden != "") _ = m.VolverDeGoogle(orden);
-        _ = Programa.Escuchar(t => Ventana.W.DispatcherQueue.TryEnqueue(() => { Ventana.AlFrente(); if (t != "") _ = m.VolverDeGoogle(t); }));
+        string? sola = null;
+        // Si hace falta entrar en la cuenta, se enseña la ventana de siempre y la extensión espera.
+        void AbrirSola() { if (sola == null || m.Fase == Fase.Cargando) return; if (m.Fase != Fase.Dentro) { Ventana.AlFrente(); return; } var id = sola; sola = null; _ = VentanaExtension.Abrir(m, id); }
+        void Hacer(string t) { if (t.StartsWith(Programa.Aparte) && Guid.TryParse(t[Programa.Aparte.Length..], out var id)) { sola = id.ToString(); AbrirSola(); } else { Ventana.AlFrente(); if (t != "") _ = m.VolverDeGoogle(t); } }
+        var aparte = orden.StartsWith(Programa.Aparte); m.SoloExtension = aparte; Ventana.Abrir(m, ajustes, oculta: aparte);
+        m.Cambio += () => Ventana.W.DispatcherQueue.TryEnqueue(() => { AbrirSola(); if (m.Fase is Fase.Fuera or Fase.Codigo) VentanaExtension.CerrarTodas(); });
+        _ = m.Empezar(); if (orden != "") Hacer(orden);
+        _ = Programa.Escuchar(t => Ventana.W.DispatcherQueue.TryEnqueue(() => Hacer(t)));
 #endif
     }
 }
@@ -94,7 +104,13 @@ public static partial class Ventana
     static readonly Grid pantalla = new(); static UIElement? arrastre; static Fase? puesta; static bool cerrando;
     static nint Mango => WinRT.Interop.WindowNative.GetWindowHandle(W);
 
-    public static void Abrir(Modelo m, IRecuerdo ajustes, SizeInt32? tamano = null)
+    public static double Escala(Window w) => GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(w)) / 96.0;
+    /// <summary>La app está abierta solo por una extensión, o se cerró la ventana y queda alguna extensión abierta.</summary>
+    static bool oculta;
+    static void Irse() { if (VentanaExtension.Cuantas > 0) { oculta = true; W.AppWindow.Hide(); } else { cerrando = true; W.Close(); } }
+    public static void SalirSiNadaSeVe() { if (oculta && VentanaExtension.Cuantas == 0) Application.Current.Exit(); }
+
+    public static void Abrir(Modelo m, IRecuerdo ajustes, SizeInt32? tamano = null, bool oculta = false)
     {
         M = m; W = new Window { Title = "IceGloo", ExtendsContentIntoTitleBar = true }; var a = W.AppWindow; a.SetIcon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "icono.ico"));
         a.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall; var escala = GetDpiForWindow(Mango) / 96.0;
@@ -103,10 +119,11 @@ public static partial class Ventana
         a.Changed += (_, _) => SeVe = a.IsVisible && a.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Minimized };
         a.Closing += async (_, e) =>
         {
-            Recordar(ajustes); if (cerrando || M.Secciones?.Taller is not { Estado: Estado.Pendiente or Estado.Guardando or Estado.Fallo } t) return;
+            Recordar(ajustes); if (cerrando) return;
+            if (M.Secciones?.Taller is not { Estado: Estado.Pendiente or Estado.Guardando or Estado.Fallo } t) { if (VentanaExtension.Cuantas > 0) { e.Cancel = true; Irse(); } return; }
             // Lo escrito en el último segundo todavía no se ha guardado.
             e.Cancel = true; var bien = false; try { bien = await t.Guardar().WaitAsync(TimeSpan.FromSeconds(8)); } catch (TimeoutException) { }
-            if (bien) { cerrando = true; W.Close(); } else Capas.Preguntar("¿Cerrar sin guardar?", "Hay cambios en Studio que no se han podido guardar. Si cierras ahora, se pierden.", "Cerrar", () => { cerrando = true; W.Close(); });
+            if (bien) Irse(); else Capas.Preguntar("¿Cerrar sin guardar?", "Hay cambios en Studio que no se han podido guardar. Si cierras ahora, se pierden.", "Cerrar", Irse);
         };
         W.Activated += (_, e) => { if (e.WindowActivationState != WindowActivationState.Deactivated && M.Fase == Fase.Dentro) _ = M.Refrescar(); };
         Raiz = new Grid(); W.Content = Raiz; Tema.Poner(m.Apariencia); Montar();
@@ -115,13 +132,14 @@ public static partial class Ventana
         {
             // El aspecto de una extensión es de cada persona: fuera de la cuenta se ve el de siempre.
             var x = m.Secciones?.Extensiones; if (!ReferenceEquals(x, mira)) { if (mira != null) mira.Cambio -= Pronto; mira = x; if (x != null) x.Cambio += Pronto; }
+            if (x is { Lista: true }) _ = EnEscritorio.AlDia(x);
             var suyo = m.Fase == Fase.Dentro ? x?.Aspecto : null; if (m.Apariencia == tema && ReferenceEquals(suyo, aspecto)) { Decidir(); return; }
             tema = m.Apariencia; aspecto = suyo; Tema.Poner(tema, aspecto); Montar();
         }
         void Pronto() => W.DispatcherQueue.TryEnqueue(AlDia);
         m.Cambio += Pronto;
         CambiaElSistema += () => W.DispatcherQueue.TryEnqueue(() => { if (m.Apariencia == Apariencia.Sistema && SistemaOscuro != C.Oscuro) { Tema.Poner(m.Apariencia, aspecto); Montar(); } });
-        W.Activate();
+        Ventana.oculta = oculta; if (!oculta) W.Activate();
     }
     static void Colocar(string? guardada, double escala, SizeInt32? tamano)
     {
@@ -158,7 +176,13 @@ public static partial class Ventana
     /// <summary>La parte de la que se tira para mover la ventana. null vuelve a la de la pantalla.</summary>
     public static void Arrastre(UIElement? e, bool dePantalla = false) { if (dePantalla) arrastre = e; W.SetTitleBar(e ?? arrastre); }
     public static void Completa(bool si) => W.AppWindow.SetPresenter(si ? AppWindowPresenterKind.FullScreen : AppWindowPresenterKind.Overlapped);
-    public static void AlFrente() { if (W.AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized }) ShowWindow(Mango, 9); W.Activate(); SetForegroundWindow(Mango); }
+    public static void AlFrente()
+    {
+        if (oculta) { oculta = false; W.AppWindow.Show(); }
+        if (M.SoloExtension) { M.SoloExtension = false; if (M.Fase == Fase.Dentro) _ = M.Cargar(); }
+        Delante(W);
+    }
+    public static void Delante(Window w) { var h = WinRT.Interop.WindowNative.GetWindowHandle(w); if (w.AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized }) ShowWindow(h, 9); w.Activate(); SetForegroundWindow(h); }
     /// <summary>Algo ha fallado donde no debía: se apunta y la app sigue.</summary>
     public static void Avisar() { if (M?.Secciones is { } s) s.Taller.Fallo("Algo no ha ido bien. Si se repite, cierra la app y vuelve a abrirla."); }
 }

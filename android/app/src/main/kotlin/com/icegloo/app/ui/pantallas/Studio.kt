@@ -44,7 +44,7 @@ import kotlinx.coroutines.withContext
 private enum class HojaStudio { ARCHIVOS, PROYECTOS, HISTORIAL, PUBLICAR, APK }
 
 @Composable
-fun Studio(t: Taller, extensiones: Extensiones?, ver: (EnVisor) -> Unit, colaborar: () -> Unit) {
+fun Studio(t: Taller, todas: Extensiones, admin: Boolean, crea: Boolean, ver: (EnVisor) -> Unit, colaborar: () -> Unit) {
     val c = LocalColores.current
     val contexto = LocalContext.current; val ambito = rememberCoroutineScope()
     var hoja by rememberSaveable { mutableStateOf<HojaStudio?>(null) }
@@ -56,12 +56,12 @@ fun Studio(t: Taller, extensiones: Extensiones?, ver: (EnVisor) -> Unit, colabor
     val nuevoProyecto = { equipo: Boolean, copia: Boolean -> peticion = Peticion(if (copia) "Duplicar proyecto" else if (equipo) "Proyecto Team" else "Proyecto nuevo", "Nombre", "Crear", when { copia -> "Copia de ${t.contenido.nombre}".take(80); equipo -> "Proyecto en equipo"; else -> "Mi sitio nuevo" }, if (equipo) "Podrás invitar a otras personas por su correo." else null) { hoja = null; t.crear(it, equipo, copia); null } }
 
     // Una extensión se prueba con datos inventados; con un aspecto se pinta la app de verdad.
-    val extensiones = extensiones?.takeIf { t.esExtension && t.mio }
+    val extensiones = todas.takeIf { crea && t.esExtension && t.mio }
     val probar = { id: String ->
         val e = if (extensiones == null) null else runCatching { leerExtension(t.contenido.archivos) }.onFailure { t.fallo(explicar(it)) }.getOrNull()
         when { extensiones == null -> archivoPrincipal(t.contenido)?.let { ver(EnVisor("proyecto-$id", t.contenido.archivos, it)) }
             e == null -> {}
-            e.seccion != null -> ver(EnVisor("proyecto-$id", t.contenido.archivos, e.seccion, puente = PuentePrueba(e.permisos)))
+            e.pagina != null -> ver(EnVisor("proyecto-$id", t.contenido.archivos, e.pagina!!, puente = PuentePrueba(e, id to t.contenido)))
             else -> extensiones.probando = if (extensiones.probando == null) e.aspecto else null }
         Unit
     }
@@ -77,8 +77,9 @@ fun Studio(t: Taller, extensiones: Extensiones?, ver: (EnVisor) -> Unit, colabor
             }
             Row(Modifier.clip(RedondoMenor).background(c.relleno).clickable(role = Role.Button) { probar(p.id) }.heightIn(min = 40.dp).padding(horizontal = 14.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) { Icon(Iconos.Jugar, null, Modifier.size(16.dp), c.sobreRelleno); Text("Probar", color = c.sobreRelleno, style = Letra.fuerte) }
             MenuPuntos("Opciones del proyecto", listOfNotNull(
-                extensiones?.let { x -> Opcion("Publicar extensión", Iconos.Pieza) { pregunta = Pregunta("¿Publicar la extensión?", "La verán todos en la Store, y quien ya la tenga recibirá esta versión.", "Publicar") { t.publicarExtension { x.cargar(callada = true) } } } },
+                extensiones?.let { x -> Opcion(if (admin) "Publicar extensión" else "Mandar a revisar", Iconos.Pieza) { pregunta = Pregunta(if (admin) "¿Publicar la extensión?" else "¿Mandarla a revisar?", if (admin) "La verán todos en la Store, y quien ya la tenga recibirá esta versión." else "Administración verá su código y decidirá si sale en la Store. Mientras, la versión publicada sigue igual.", if (admin) "Publicar" else "Mandar", false) { t.publicarExtension { x.cargar(callada = true) } } } },
                 extensiones?.let { x -> if (x.probando != null) Opcion("Dejar de probar el aspecto", Iconos.Ojo) { x.probando = null } else Opcion("Probar el aspecto", Iconos.Ojo) { runCatching { leerExtension(t.contenido.archivos).aspecto ?: throw Explicado("Esta extensión no tiene «tema».") }.onSuccess { x.probando = it }.onFailure { t.fallo(explicar(it)) } } },
+                *todas.conHerramienta.map { e -> Opcion(e.name, Iconos.Pieza) { todas.hacer { ver(todas.pagina(e, e.tool!!, p.id to t.contenido)) } } }.toTypedArray(),
                 Opcion("Publicar en la Store", Iconos.Store) { hoja = HojaStudio.PUBLICAR }.takeIf { t.mio },
                 Opcion("Crear app (APK o Windows)", Iconos.Paquete) { t.verCompilaciones(); hoja = HojaStudio.APK }.takeIf { t.mio },
                 Opcion("Historial", Iconos.Historial) { t.verHistorial(); hoja = HojaStudio.HISTORIAL },

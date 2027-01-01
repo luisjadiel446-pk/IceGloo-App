@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
@@ -32,7 +33,7 @@ import com.icegloo.app.logica.hace
 import com.icegloo.app.ui.*
 
 @Composable
-fun Inicio(cuenta: Cuenta?, resumen: Resumen?, cargando: Boolean, fallo: String?, recargar: () -> Unit, abrirProyecto: (String) -> Unit, ir: (Ruta) -> Unit) {
+fun Inicio(cuenta: Cuenta?, resumen: Resumen?, cargando: Boolean, fallo: String?, recargar: () -> Unit, abrirProyecto: (String) -> Unit, ir: (Ruta) -> Unit, paneles: LazyListScope.() -> Unit = {}) {
     val c = LocalColores.current
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -59,6 +60,7 @@ fun Inicio(cuenta: Cuenta?, resumen: Resumen?, cargando: Boolean, fallo: String?
                     Dato("Publicaciones", { ir(Ruta.BIBLIOTECA) }) { CifraAnimada(resumen.publicaciones.toLong()); Text("En la Store", color = c.suave, style = Letra.menor) }
                 }
             }
+            paneles()
             item { Seccion("Proyectos recientes", modifier = Modifier.padding(top = 8.dp)) }
             if (resumen.proyectos.isEmpty()) item { Tarjeta(Modifier.fillMaxWidth()) { Text("Todavía no tienes proyectos.", color = c.texto, style = Letra.fuerte); Text("Los que crees en Studio aparecerán aquí.", color = c.suave, style = Letra.menor) } }
             items(resumen.proyectos.take(5), Proyecto::id) { p ->

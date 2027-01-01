@@ -205,7 +205,7 @@ public class Termux(IFuente f, CancellationToken vida) : Seccion(f, vida)
     public Task PonerAutomaticos(bool si) => Hacer(async () => { await F.PonerAutomaticos(si); Automaticos = si; });
 }
 
-public enum PestanaAdmin { Revision, Store, Cuentas, Registro }
+public enum PestanaAdmin { Revision, Extensiones, Store, Cuentas, Registro }
 public class Admin(IFuente f, CancellationToken vida) : Seccion(f, vida)
 {
     PestanaAdmin pestana;
@@ -214,6 +214,9 @@ public class Admin(IFuente f, CancellationToken vida) : Seccion(f, vida)
     public ArticuloAdmin[] Articulos { get; private set; } = [];
     public CuentaAdmin[] Cuentas { get; private set; } = [];
     public Apunte[] Registro { get; private set; } = [];
+    public Envio[] Envios { get; private set; } = [];
+    public Desarrollador[] Desarrolladores { get; private set; } = [];
+    public IReadOnlyDictionary<string, Perfil> Autores { get; private set; } = new Dictionary<string, Perfil>();
     public string Busca { get; set; } = "";
     protected override async Task<Action> Leer()
     {
@@ -221,6 +224,9 @@ public class Admin(IFuente f, CancellationToken vida) : Seccion(f, vida)
         var t = Contar(); var cual = Pestana; Action poner;
         switch (cual)
         {
+            case PestanaAdmin.Extensiones:
+                var d = F.Desarrolladores(); var e = (await F.Envios()).Where(x => x.Status == "pendiente").ToArray(); var gente = await F.Personas(e.Select(x => x.OwnerId).Distinct()); var devs = await d;
+                poner = () => { Envios = e; Autores = gente; Desarrolladores = devs; }; break;
             case PestanaAdmin.Cuentas: var c = await F.Cuentas(Busca); poner = () => Cuentas = c; break;
             case PestanaAdmin.Registro: var r = await F.Registro(false); poner = () => Registro = r; break;
             default: var a = await F.Articulos(cual == PestanaAdmin.Revision, Busca); poner = () => Articulos = a; break;
@@ -238,5 +244,14 @@ public class Admin(IFuente f, CancellationToken vida) : Seccion(f, vida)
     public Task PonerCorreo(CuentaAdmin c, string nuevo) => YLeer(() => F.CambiarCorreoDe(c.Id, nuevo.Trim()), "Correo cambiado y recuperación enviada.");
     public Task Suspender(CuentaAdmin c) => YLeer(() => F.Suspender(c.Id, !c.Suspended), c.Suspended ? "Cuenta reactivada." : "Cuenta suspendida.");
     public Task Restablecer(CuentaAdmin c) => YLeer(() => F.RestablecerPerfil(c.Id), "Perfil restablecido.");
+    /// <summary>Se prueba con datos inventados: lo que aún no se ha revisado no ve nada de la cuenta.</summary>
+    public Task Probar(Envio e, Action<EnVisor> ver) => Hacer(async () =>
+    {
+        var a = await F.ArchivosEnvio(e.Id); var x = Extensible.Leer(a); var cual = x.Pagina ?? throw new Explicado("Solo cambia los colores: míralos en su código.");
+        ver(new("envio-" + e.Id, a, cual, Titulo: e.Name, Puente: new PuentePrueba(x, () => ("ejemplo", Estudio.Plantilla))));
+    });
+    public Task Codigo(Envio e, Action<Dictionary<string, string>> luego) => Hacer(async () => luego(await F.ArchivosEnvio(e.Id)));
+    public Task Revisar(Envio e, bool bien, string motivo = "") => YLeer(() => F.RevisarEnvio(e.Id, bien, motivo), bien ? "Aprobada: ya se ve en la Store." : "Rechazada. Su autor verá el motivo.");
+    public Task Desarrollador(string usuario, bool si) { var u = usuario.Trim().TrimStart('@'); return YLeer(() => F.PonerDesarrollador(u, si), si ? $"@{u} ya puede crear extensiones." : $"@{u} ya no puede publicar extensiones."); }
     public Task Exportar(Func<Apunte[], Task> luego) => Hacer(async () => await luego(await F.Registro(true)));
 }

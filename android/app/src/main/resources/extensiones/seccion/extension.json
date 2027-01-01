@@ -1,7 +1,8 @@
 {
+  "tipo": "pesada",
   "nombre": "Notas",
-  "descripcion": "Notas para ti y un tablón para todos los que la usan.",
+  "descripcion": "Un cuaderno para ti y un tablón para todos los que la usan.",
   "version": "1.0",
-  "seccion": "index.html",
-  "permisos": ["perfil"]
+  "icono": "icono.png",
+  "seccion": "index.html"
 }

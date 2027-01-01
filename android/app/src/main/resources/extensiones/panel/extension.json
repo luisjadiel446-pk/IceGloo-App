@@ -1,0 +1,9 @@
+{
+  "tipo": "ligera",
+  "nombre": "El tiempo",
+  "descripcion": "La temperatura de tu ciudad, en Inicio.",
+  "version": "1.0",
+  "panel": "index.html",
+  "alto": 150,
+  "internet": ["api.open-meteo.com", "geocoding-api.open-meteo.com"]
+}

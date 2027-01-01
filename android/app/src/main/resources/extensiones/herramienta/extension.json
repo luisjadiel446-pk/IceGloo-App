@@ -1,0 +1,8 @@
+{
+  "tipo": "ligera",
+  "nombre": "Revisor",
+  "descripcion": "Mira el proyecto abierto en Studio y avisa de lo que conviene arreglar.",
+  "version": "1.0",
+  "herramienta": "index.html",
+  "permisos": ["proyectos"]
+}

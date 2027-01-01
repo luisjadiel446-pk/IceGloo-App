@@ -27,11 +27,15 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.icegloo.app.datos.Explicado
+import com.icegloo.app.BuildConfig
+import com.icegloo.app.logica.sitioPermitido
+import com.icegloo.app.secciones.Consulta
 import com.icegloo.app.secciones.EnVisor
 import com.icegloo.app.secciones.Puente
 import com.icegloo.app.secciones.explicar
 import com.icegloo.app.ui.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
@@ -39,6 +43,8 @@ import kotlinx.serialization.json.*
 import java.io.ByteArrayInputStream
 
 private const val SITIO = "visor.icegloo.invalid" // no existe en internet: lo sirve la propia app
+private const val BIBLIOTECAS = "cdn.jsdelivr.net" // las que usa el propio visor
+private val FOTOS = BuildConfig.SUPABASE_URL + "/storage/v1/object/public/avatars/"
 private val TIPOS = mapOf("html" to "text/html", "js" to "text/javascript")
 
 /** Ejecuta la página dentro de un marco aislado. La WebView no tiene acceso a la sesión, a los archivos ni al código de la app. */
@@ -52,7 +58,12 @@ fun crearVisor(contexto: android.content.Context, pagina: EnVisor, colores: Colo
         /** Se guarda para que el canal siga vivo mientras la página esté abierta. */
         private var canal: WebMessagePort? = null
         override fun shouldInterceptRequest(vista: WebView, peticion: WebResourceRequest): WebResourceResponse? {
-            if (peticion.url.host != SITIO) return null
+            if (peticion.url.host != SITIO) {
+                // Lo que no está en la lista que aceptó la persona no llega a salir del móvil.
+                val sitios = pagina.puente?.sitios ?: return null; val u = peticion.url
+                return if ("*" in sitios || u.scheme != "https" && u.scheme != "http" || sitioPermitido(u.host?.lowercase(), sitios + BIBLIOTECAS) && u.scheme == "https" || u.toString().startsWith(FOTOS)) null
+                    else WebResourceResponse("text/plain", "utf-8", 403, "No permitido", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+            }
             val nombre = peticion.url.lastPathSegment.orEmpty()
             val datos = runCatching { contexto.assets.open("visor/$nombre") }.getOrNull() ?: return WebResourceResponse("text/plain", "utf-8", 404, "No existe", emptyMap(), ByteArrayInputStream(ByteArray(0)))
             return WebResourceResponse(TIPOS[nombre.substringAfterLast('.')] ?: "text/plain", "utf-8", datos)
@@ -70,7 +81,7 @@ fun crearVisor(contexto: android.content.Context, pagina: EnVisor, colores: Colo
             val puente = pagina.puente
             fun abrir() = vista.evaluateJavascript("abrir(" + buildJsonObject {
                 put("id", pagina.id); put("entry", pagina.principal); putJsonObject("files") { pagina.archivos.forEach { (k, v) -> put(k, v) } }
-                if (puente != null) putJsonObject("extension") { put("oscuro", colores.oscuro); putJsonObject("colores") { colores.paraWeb().forEach { (k, v) -> put(k, v) } } }
+                if (puente != null) putJsonObject("extension") { put("oscuro", colores.oscuro); putJsonArray("internet") { puente.sitios.forEach { add(it) } }; put("fotos", FOTOS); putJsonObject("colores") { colores.paraWeb().forEach { (k, v) -> put(k, v) } } }
             } + ")", null)
             if (puente == null) { abrir(); return }
             // El canal se entrega antes de abrir la extensión: así ninguna página puede hacerse pasar por la app.
@@ -102,27 +113,44 @@ internal suspend fun responder(puente: Puente, texto: String): String? {
     return buildJsonObject { put("turn", pide["turn"] ?: JsonNull); put("n", pide["n"] ?: JsonNull); put("ok", bien); put("value", valor) }.toString()
 }
 
+/** Para avisar a la página de que se ha pulsado «atrás». */
+class MandoVisor { internal var web: WebView? = null; fun volver() { web?.evaluateJavascript("volver()", null) } }
+
 @Composable
-fun MarcoWeb(pagina: EnVisor, modifier: Modifier = Modifier) {
+fun MarcoWeb(pagina: EnVisor, modifier: Modifier = Modifier, mando: MandoVisor? = null) {
     var caida by remember(pagina) { mutableStateOf(false) }
+    // Lo que una extensión pide se pregunta encima de ella, esté donde esté.
+    var consulta by remember(pagina) { mutableStateOf<Pair<Consulta, CompletableDeferred<Boolean>>?>(null) }
+    DisposableEffect(pagina) {
+        pagina.puente?.preguntar = { c -> val r = CompletableDeferred<Boolean>(); consulta = c to r; try { r.await() } finally { consulta = null } }
+        onDispose { pagina.puente?.preguntar = { false }; consulta?.second?.complete(false) }
+    }
+    consulta?.let { (c, r) -> Preguntar(Pregunta(c.titulo, c.detalle, c.boton, false, { r.complete(false) }) { r.complete(true) }) { consulta = null } }
     if (caida) Box(modifier, Alignment.Center) { Text("La página usó demasiada memoria y se cerró.", color = LocalColores.current.suave, style = Letra.cuerpo) }
-    else key(pagina) { val c = LocalColores.current; val ambito = rememberCoroutineScope(); AndroidView({ crearVisor(it, pagina, c, ambito) { caida = true } }, modifier, onRelease = { it.stopLoading(); it.destroy() }) }
+    else key(pagina) { val c = LocalColores.current; val ambito = rememberCoroutineScope(); AndroidView({ crearVisor(it, pagina, c, ambito) { mando?.web = null; caida = true }.also { w -> mando?.web = w } }, modifier, onRelease = { mando?.web = null; it.stopLoading(); it.destroy() }) }
 }
 
 /** Página a pantalla completa. */
 @Composable
 fun Visor(pagina: EnVisor, cerrar: () -> Unit) {
     BackHandler(onBack = cerrar)
+    SideEffect { pagina.puente?.cerrar = cerrar }
+    val inmersiva = Inmersion(pagina)
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        MarcoWeb(pagina, Modifier.fillMaxSize().then(if (inmersiva) Modifier else Modifier.safeDrawingPadding()))
+        Box(Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(8.dp).clip(CircleShape).background(Color.Black.copy(alpha = .55f))) { CompositionLocalProvider(LocalColores provides Oscuro) { BotonIcono(Iconos.Cerrar, "Cerrar la página", alPulsar = cerrar) } }
+    }
+}
+/** Esconde las barras del móvil si la página lo pide. Devuelve si lo pide. */
+@Composable
+internal fun Inmersion(pagina: EnVisor): Boolean {
     val actividad = LocalActivity.current
     val inmersiva = pagina.completa || pagina.orientacion != "any"
     DisposableEffect(pagina) {
         if (actividad != null && inmersiva) ponerInmersion(actividad, true, pagina.orientacion)
         onDispose { if (actividad != null && inmersiva) ponerInmersion(actividad, false, "any") }
     }
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
-        MarcoWeb(pagina, Modifier.fillMaxSize().then(if (inmersiva) Modifier else Modifier.safeDrawingPadding()))
-        Box(Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(8.dp).clip(CircleShape).background(Color.Black.copy(alpha = .55f))) { CompositionLocalProvider(LocalColores provides Oscuro) { BotonIcono(Iconos.Cerrar, "Cerrar la página", alPulsar = cerrar) } }
-    }
+    return inmersiva
 }
 private fun ponerInmersion(a: Activity, si: Boolean, orientacion: String) {
     a.requestedOrientation = when (orientacion) { "portrait" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT; "landscape" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE; else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }

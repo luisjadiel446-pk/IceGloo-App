@@ -12,6 +12,8 @@ public class Nube(Conexion sb, IFuente fuente)
     public Task<bool> NombreLibre(string nombre) => sb.Rpc<bool>("username_available", new { p_username = nombre });
     public async Task<Perfil> Perfil() => (await sb.Filas<Perfil>("ice_profiles", $"select=*&user_id=eq.{Yo}"))[0];
     public async Task<bool> EsAdmin() => (await sb.Filas<Puesto>("ice_admins", $"select=slot&user_id=eq.{Yo}")).Length > 0;
+    record Dev(string UserId);
+    public async Task<bool> EsDev() => (await sb.Filas<Dev>("ice_devs", $"select=user_id&user_id=eq.{Yo}")).Length > 0;
     public Task GuardarPerfil(string usuario, string nombre, string bio) => sb.Cambiar("ice_profiles", $"user_id=eq.{Yo}", new { username = usuario, display_name = nombre, bio });
     public async Task CambiarFoto(string? anterior, byte[]? jpeg)
     {

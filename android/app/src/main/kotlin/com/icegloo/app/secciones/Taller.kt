@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.icegloo.app.datos.*
 import com.icegloo.app.logica.*
+import com.icegloo.app.ui.Aviso
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -152,7 +153,10 @@ class Taller(f: Fuente, ambito: CoroutineScope, private val recuerdo: Recuerdo) 
     }
     /** El proyecto es una extensión: lleva extension.json. */
     val esExtension get() = FICHA_EXTENSION in contenido.archivos
-    fun publicarExtension(luego: () -> Unit) = hacer("Extensión publicada. Ya está en la Store.", luego) { leerExtension(contenido.archivos); exigirGuardado(); f.publicarExtension(abierto!!.id) }
+    fun publicarExtension(luego: () -> Unit) {
+        var ya = false
+        hacer(luego = { aviso = Aviso(if (ya) "Extensión publicada. Ya está en la Store." else "Enviada. Administración la revisará antes de que salga en la Store."); luego() }) { leerExtension(contenido.archivos); exigirGuardado(); ya = f.publicarExtension(abierto!!.id) }
+    }
     fun verCompilaciones(callada: Boolean = false) { ambito.launch { try { compilaciones = f.compilaciones() } catch (e: CancellationException) { throw e } catch (e: Exception) { if (!callada) fallo(explicar(e)) } } }
     fun compilar(titulo: String, icono: ByteArray?, plataforma: String) = hacer("En marcha. Tarda unos minutos; puedes cerrar esta ventana.") { exigirGuardado(); f.compilar(abierto!!.id, titulo.trim(), icono, plataforma); compilaciones = f.compilaciones() }
     fun bajarApk(c: Compilacion, abrir: (String) -> Unit) = hacer { abrir(f.descarga(c.id).url) }

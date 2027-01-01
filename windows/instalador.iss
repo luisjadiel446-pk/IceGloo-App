@@ -3,7 +3,7 @@
 [Setup]
 AppId={{B7C1F3C2-6F1D-4B7E-9A34-3A00E1CE6100}
 AppName=IceGloo Beta
-AppVersion=3.0.0 beta 1
+AppVersion=3.0.0 beta 3
 AppPublisher=IceGloo
 AppPublisherURL=https://luisjadiel446-pk.github.io/icegGoo/
 VersionInfoVersion=3.0.0
@@ -45,6 +45,10 @@ Name: "{autodesktop}\IceGloo Beta"; Filename: "{app}\IceGloo.exe"; Tasks: escrit
 [Run]
 Filename: "{tmp}\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "Instalando Microsoft Edge WebView2…"; Check: NeedsWebView2
 Filename: "{app}\IceGloo.exe"; Description: "{cm:LaunchProgram,IceGloo Beta}"; Flags: nowait postinstall skipifsilent
+
+[UninstallRun]
+; Los iconos que la persona puso a sus extensiones.
+Filename: "{app}\IceGloo.exe"; Parameters: "--quitar-accesos"; Flags: waituntilterminated runhidden; RunOnceId: "accesos"
 
 [Code]
 const Client = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';

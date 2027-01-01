@@ -38,7 +38,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun AdminPantalla(a: Admin) {
+fun AdminPantalla(a: Admin, ver: (EnVisor) -> Unit) {
+    var codigo by remember { mutableStateOf<Map<String, String>?>(null) }
     val c = LocalColores.current; val abrir = LocalUriHandler.current; val contexto = LocalContext.current
     var busca by rememberSaveable { mutableStateOf("") }; var pregunta by remember { mutableStateOf<Pregunta?>(null) }; var peticion by remember { mutableStateOf<Peticion?>(null) }
     var porGuardar by remember { mutableStateOf<List<Apunte>?>(null) }
@@ -65,6 +66,22 @@ fun AdminPantalla(a: Admin) {
                     } else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Boton(if (x.hidden) "Restaurar" else "Retirar", Modifier.weight(1f), Tono.BORDE, Iconos.Retirar) { pregunta = Pregunta(if (x.hidden) "¿Restaurar «${x.title}»?" else "¿Retirar «${x.title}»?", if (x.hidden) "Volverá a verse en la Store." else "Solo la verá su autor.", if (x.hidden) "Restaurar" else "Retirar", !x.hidden) { a.ocultar(x) } }; Boton("Borrar", Modifier.weight(1f), Tono.PELIGRO, Iconos.Borrar) { pregunta = Pregunta("¿Borrar «${x.title}»?", "Se borran también sus archivos. No se puede deshacer.", "Borrar") { a.borrar(x) } } }
                 } } }
             }
+            PestanaAdmin.EXTENSIONES -> {
+                if (a.envios.isEmpty() && !a.cargando) item { Vacio(Iconos.Pieza, "Nada por revisar", "Lo que manden los desarrolladores aparecerá aquí.") }
+                items(a.envios, Envio::id) { x -> Tarjeta(Modifier.fillMaxWidth()) { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Text(x.name, Modifier.weight(1f), c.texto, style = Letra.seccion, maxLines = 1, overflow = TextOverflow.Ellipsis); Chapa(if (x.kind == "pesada") "Pesada" else "Ligera", if (x.kind == "pesada") c.morado else c.acento) }
+                    Text("@${a.autores[x.dueno]?.username ?: "?"}${if (x.version.isBlank()) "" else " · versión ${x.version}"} · ${hace(momento(x.fecha)).lowercase()}", color = c.suave, style = Letra.menor)
+                    if (x.description.isNotBlank()) Text(x.description, color = c.texto, style = Letra.menor)
+                    Text(if (x.permissions.isEmpty()) "No pide permisos." else "Pide: " + x.permissions.joinToString("; ", transform = ::detallePermiso) + ".", color = c.ambar, style = Letra.menor)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Boton("Probar", Modifier.weight(1f), Tono.BORDE, Iconos.Jugar, activo = !a.ocupado) { a.probar(x, ver) }; Boton("Código", Modifier.weight(1f), Tono.BORDE, Iconos.Archivo, activo = !a.ocupado) { a.codigo(x) { codigo = it } } }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Boton("Aprobar", Modifier.weight(1f), icono = Iconos.Bien, activo = !a.ocupado) { pregunta = Pregunta("¿Aprobar «${x.name}»?", "Saldrá en la Store, y quien ya la tenga recibirá esta versión.", "Aprobar", false) { a.revisar(x, true) } }; Boton("Rechazar", Modifier.weight(1f), Tono.PELIGRO, Iconos.Cerrar, activo = !a.ocupado) { peticion = Peticion("Rechazar «${x.name}»", "Motivo", "Rechazar", detalle = "Lo verá su autor.", lineas = 3) { a.revisar(x, false, it); null } } }
+                } } }
+                item { Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Seccion("Desarrolladores"); Text("Solo ellos y administración pueden crear extensiones.", color = c.suave, style = Letra.menor) }; Boton("Nombrar", tono = Tono.BORDE, icono = Iconos.Nuevo, activo = !a.ocupado) { peticion = Peticion("Nombrar desarrollador", "Nombre de usuario", "Nombrar", detalle = "Podrá crear extensiones. Lo que mande pasará por esta revisión.") { a.desarrollador(it, true); null } } } }
+                items(a.desarrolladores, { "dev-" + it.username }) { d -> Tarjeta(Modifier.fillMaxWidth(), relleno = 14.dp) { Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Avatar(d.username, null, 38.dp); Column(Modifier.weight(1f)) { Text("@" + d.username, color = c.texto, style = Letra.fuerte); Text("Desde ${hace(momento(d.desde)).lowercase()}", color = c.suave, style = Letra.menor) }
+                    Boton("Quitar", tono = Tono.PELIGRO, activo = !a.ocupado) { pregunta = Pregunta("¿Quitar el rol a @${d.username}?", "No podrá publicar más extensiones. Las que ya están en la Store siguen; puedes retirarlas aparte.", "Quitar") { a.desarrollador(d.username, false) } }
+                } } }
+            }
             PestanaAdmin.CUENTAS -> items(a.cuentas, CuentaAdmin::id) { x -> Tarjeta(Modifier.fillMaxWidth(), relleno = 14.dp) { Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Avatar(x.username, null, 38.dp); Column(Modifier.weight(1f)) { Text(x.username.ifBlank { "Sin nombre" }, color = c.texto, style = Letra.fuerte); Text(x.email, color = c.suave, style = Letra.menor, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 if (x.suspended) Chapa("Suspendida", c.peligro)
@@ -81,6 +98,11 @@ fun AdminPantalla(a: Admin) {
         }
     }
     Preguntar(pregunta) { pregunta = null }; Pedir(peticion) { peticion = null }
+    codigo?.let { archivos -> Hoja({ codigo = null }) {
+        var cual by remember { mutableStateOf(FICHA_EXTENSION) }
+        Seccion("Código", Iconos.Archivo); Elegir("Archivo", archivos.keys.sorted().map { it to it }, cual) { cual = it }
+        val texto = archivos[cual].orEmpty(); Codigo(if (texto.startsWith("data:")) "Imagen o archivo de ${texto.length / 1365 + 1} KB" else texto.take(60_000), copiar = false)
+    } }
 }
 
 fun registroCsv(filas: List<Apunte>) = "\uFEFFfecha,administrador,accion,detalle\r\n" + filas.joinToString("") { listOf(it.fecha, "admin${it.slot}", it.action, it.target).joinToString(",", transform = ::casilla) + "\r\n" }

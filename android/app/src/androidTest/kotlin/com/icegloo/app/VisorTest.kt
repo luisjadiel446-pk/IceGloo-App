@@ -3,7 +3,10 @@ package com.icegloo.app
 import android.webkit.WebView
 import androidx.test.platform.app.InstrumentationRegistry
 import com.icegloo.app.secciones.EnVisor
+import com.icegloo.app.secciones.Plantilla
 import com.icegloo.app.secciones.PuentePrueba
+import com.icegloo.app.ui.pantallas.Accesos
+import com.icegloo.app.ui.pantallas.ExtensionActivity
 import com.icegloo.app.ui.pantallas.crearVisor
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -28,6 +31,27 @@ class VisorTest {
         }
         guardado(v, "ejemplo-7-negado-#08090B-#08090B")
         pruebas.runOnMainSync { v.destroy() }
+    }
+    @Test fun laExtensionSoloSaleALosSitiosAceptados() {
+        lateinit var v: WebView
+        pruebas.runOnMainSync {
+            v = crearVisor(pruebas.targetContext, EnVisor("prueba", mapOf("index.html" to """<body><script>(async function () {
+                async function va(u) { try { await fetch(u, { mode: 'no-cors' }); return 'pasa'; } catch (e) { return 'no'; } }
+                localStorage.setItem('resultado', [await va('https://example.com/'), await va('https://cdn.jsdelivr.net/npm/marked@12.0.2/package.json')].join('-'));
+                location.href = 'https://example.com/';
+            })();</script></body>"""), "index.html", puente = PuentePrueba(listOf("internet:api.ejemplo.com")))) {}; v.layout(0, 0, 400, 800)
+        }
+        guardado(v, "no-pasa"); Thread.sleep(1500)
+        assertEquals("\"visor.icegloo.invalid\"", preguntar(v, "location.host"))
+        pruebas.runOnMainSync { v.destroy() }
+    }
+    /** Sin sesión, una extensión abierta desde su icono lleva a entrar en IceGloo. */
+    @Test fun desdeSuIconoPideEntrar() {
+        val a = pruebas.startActivitySync(ExtensionActivity.paraAcceso(pruebas.targetContext, "00000000-0000-0000-0000-000000000000"))
+        var esta = false; for (i in 1..40) { esta = pruebas.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText("Abrir IceGloo")?.isNotEmpty() == true; if (esta) break; Thread.sleep(500) }
+        org.junit.Assert.assertTrue("no se ve la pantalla de entrar", esta); a.finish()
+        val dibujo = Accesos.dibujo(com.icegloo.app.datos.Agregado("x", "Notas", icon = Plantilla.SECCION.leer().getValue("icono.png"), section = "a"))
+        assertEquals(432, dibujo.width); assertEquals(0xFFB3261E.toInt(), dibujo.getPixel(10, 10))
     }
     @Test fun unaPaginaNormalNoTienePuente() {
         val v = abrir("<body><script>localStorage.setItem('resultado', 'puente-' + typeof window.IceGloo)</script></body>")

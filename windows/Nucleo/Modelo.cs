@@ -2,9 +2,11 @@ namespace IceGloo;
 
 public enum Fase { Cargando, Fuera, Codigo, Dentro, SinRed }
 public enum Apariencia { Oscuro, Claro, Sistema }
-public record Cuenta(Perfil Perfil, string? Foto, string Correo, string? CorreoPendiente = null, bool TieneClave = true, bool Google = false, bool Admin = false, bool? DosPasos = null, SesionActiva[]? Sesiones = null, long? Espacio = null)
+public record Cuenta(Perfil Perfil, string? Foto, string Correo, string? CorreoPendiente = null, bool TieneClave = true, bool Google = false, bool Admin = false, bool Dev = false, bool? DosPasos = null, SesionActiva[]? Sesiones = null, long? Espacio = null)
 {
     public string Nombre => Perfil.Nombre;
+    /// <summary>Quién puede crear extensiones.</summary>
+    public bool Crea => Admin || Dev;
 }
 
 /// <summary>La cuenta y en qué punto está la app. Las acciones devuelven el aviso que se enseña.</summary>
@@ -47,6 +49,8 @@ public class Modelo : Observable
             case EstadoSesion.Dentro: EntrarSiPuede(); break;
         }
     }
+    /// <summary>Una extensión abierta desde su icono solo necesita la sesión. Lo demás espera a que se vea la ventana.</summary>
+    public bool SoloExtension { get; set; }
     void EntrarSiPuede()
     {
         var id = nube.Usuario!.Id;
@@ -56,7 +60,7 @@ public class Modelo : Observable
         AvisoAcceso = null;
         var primera = Fase != Fase.Dentro || Cuenta == null;
         Fase = Fase.Dentro;
-        if (primera) { _ = Cargar(); _ = Secciones!.Extensiones.Cargar(true); }
+        if (primera) { if (!SoloExtension) _ = Cargar(); _ = Secciones!.Extensiones.Cargar(true); }
     }
     sealed class DePersona(IRecuerdo todo, string persona) : IRecuerdo
     {
@@ -83,10 +87,10 @@ public class Modelo : Observable
     async Task LeerCuenta()
     {
         var id = persona; var antes = Cuenta;
-        var perfil = await nube.Perfil(); var admin = antes?.Admin ?? await nube.EsAdmin();
+        var perfil = await nube.Perfil(); var admin = antes?.Admin ?? await nube.EsAdmin(); var dev = await nube.EsDev();
         if (nube.Usuario is not { } u || persona != id) return;
         bool Con(string p) => u.Identities?.Any(i => i.Provider == p) == true;
-        Cuenta = new(perfil, nube.Fuente.Foto(perfil.Avatar), u.Email ?? "", string.IsNullOrEmpty(u.NewEmail) ? null : u.NewEmail, Con("email"), Con("google"), admin, Cuenta?.DosPasos, Cuenta?.Sesiones, Cuenta?.Espacio);
+        Cuenta = new(perfil, nube.Fuente.Foto(perfil.Avatar), u.Email ?? "", string.IsNullOrEmpty(u.NewEmail) ? null : u.NewEmail, Con("email"), Con("google"), admin, dev, Cuenta?.DosPasos, Cuenta?.Sesiones, Cuenta?.Espacio);
     }
     /// <summary>Lo que solo hace falta en Ajustes.</summary>
     public Task CargarSeguridad()

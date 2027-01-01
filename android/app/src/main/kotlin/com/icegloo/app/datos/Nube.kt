@@ -121,6 +121,7 @@ class Nube(contexto: Context) {
     // ---- Cuenta ----
     suspend fun perfil() = sb.from("ice_profiles").select { filter { eq("user_id", yo) } }.decodeSingle<Perfil>()
     suspend fun esAdmin() = sb.from("ice_admins").select(Columns.list("slot")) { filter { eq("user_id", yo) } }.data != "[]"
+    suspend fun esDev() = sb.from("ice_devs").select(Columns.list("user_id")) { filter { eq("user_id", yo) } }.data != "[]"
     fun foto(ruta: String?) = ruta?.let { sb.storage.from("avatars").publicUrl(it) }
     suspend fun guardarPerfil(usuario: String, nombre: String, bio: String) {
         sb.from("ice_profiles").update({ set("username", usuario); set("display_name", nombre); set("bio", bio) }) { filter { eq("user_id", yo) } }

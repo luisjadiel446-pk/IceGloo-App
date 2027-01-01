@@ -38,11 +38,10 @@ public sealed partial class Marco : Grid
     }
     public static void Ir(Ruta r) { if (puesto is { } p && (r != Ruta.Admin || p.m.Cuenta?.Admin == true)) { if (actual == r && p.hueco.Children.Count > 0) return; actual = r; p.ruta.V = r; p.Mostrar(); } }
     public static void AbrirProyecto(string id) { if (de?.Secciones is not { } s) return; Ir(Ruta.Studio); _ = s.Taller.Abrir(id); }
-    public static void AbrirExtension(Agregado e) { if (de?.Secciones is not { } s) return; if (s.Extensiones.Abierta?.Cual.Id != e.Id) { s.Extensiones.Salir(); _ = s.Extensiones.Entrar(e); } Ir(Ruta.Extensiones); }
+    public static void AbrirExtension(Agregado e) { if (de is { } m) _ = VentanaExtension.Abrir(m, e.Id); }
     /// <summary>Las secciones que ve esta persona. Las de sus extensiones van junto a «Extensiones».</summary>
-    IEnumerable<Sitio> Visibles => Sitios.Where(x => x.Ruta != Ruta.Admin || m.Cuenta?.Admin == true).SelectMany(x => x.Ruta != Ruta.Extensiones ? [x] : (Sitio[])[x, .. (m.Secciones?.Extensiones.ConSeccion ?? []).Select(e => new Sitio(x.Ruta, e.Name, x.Icono, "Extensión", e))]);
-    string? Abierta => ruta.V == Ruta.Extensiones ? m.Secciones?.Extensiones.Abierta?.Cual.Id : null;
-    void Abrir(Sitio x) { if (x.Extension is { } e) { AbrirExtension(e); return; } if (x.Ruta == Ruta.Extensiones) m.Secciones?.Extensiones.Salir(); Ir(x.Ruta); }
+    IEnumerable<Sitio> Visibles => Sitios.Where(x => x.Ruta != Ruta.Admin || m.Cuenta?.Admin == true).SelectMany(x => x.Ruta != Ruta.Extensiones ? [x] : (Sitio[])[x, .. (m.Secciones?.Extensiones.ConSeccion ?? []).Select(e => new Sitio(x.Ruta, e.Name, x.Icono, "Extensión pesada", e))]);
+    void Abrir(Sitio x) { if (x.Extension is { } e) AbrirExtension(e); else Ir(x.Ruta); }
     Observable[] ConExtensiones(params Observable[] otras) => m.Secciones is { } s ? [.. otras, s.Extensiones] : otras;
     public static void Ver(EnVisor p) => Visor.Abrir(p);
 
@@ -52,7 +51,7 @@ public sealed partial class Marco : Grid
         if (actual == Ruta.Admin && m.Cuenta?.Admin != true) actual = Ruta.Inicio;
         FrameworkElement p = actual switch
         {
-            Ruta.Studio => new Studio(s.Taller, m.Cuenta?.Admin == true ? s.Extensiones : null), Ruta.Termux => Pantallas.Termux(s.Termux), Ruta.Grupos => Pantallas.Grupos(s.Grupos), Ruta.Store => Pantallas.Store(s.Tienda, s.Extensiones, m.Cuenta?.Admin == true), Ruta.Extensiones => Pantallas.ExtensionesPagina(s.Extensiones, m.Cuenta?.Admin == true), Ruta.Chat => Pantallas.ChatIA(s.Equipo), Ruta.Conectores => Pantallas.Conectores(s.Conectores),
+            Ruta.Studio => new Studio(s.Taller, s.Extensiones, m.Cuenta?.Admin == true, m.Cuenta?.Crea == true), Ruta.Termux => Pantallas.Termux(s.Termux), Ruta.Grupos => Pantallas.Grupos(s.Grupos), Ruta.Store => Pantallas.Store(s.Tienda, s.Extensiones, m.Cuenta?.Admin == true), Ruta.Extensiones => Pantallas.ExtensionesPagina(s.Extensiones, m.Cuenta?.Admin == true, m.Cuenta?.Crea == true), Ruta.Chat => Pantallas.ChatIA(s.Equipo), Ruta.Conectores => Pantallas.Conectores(s.Conectores),
             Ruta.Colaborar => Pantallas.Colaborar(s.Colaborar), Ruta.Biblioteca => Pantallas.Biblioteca(s.Biblioteca), Ruta.Novedades => Pantallas.Novedades(), Ruta.Planes => Pantallas.Planes(), Ruta.Ajustes => Pantallas.Ajustes(m), Ruta.Admin => Pantallas.Administracion(s.Admin), _ => Pantallas.Inicio(m),
         };
         if (Mueve) { p.Opacity = 0; p.OpacityTransition = new() { Duration = TimeSpan.FromMilliseconds(160) }; p.Loaded += (_, _) => p.Opacity = 1; }
@@ -66,7 +65,7 @@ public sealed partial class Marco : Grid
         if (Mueve) luz.TranslationTransition = new() { Duration = TimeSpan.FromMilliseconds(240) };
         var lista = new Zona(ConExtensiones(ruta, estrecho, m), () =>
         {
-            var visibles = Visibles.ToList(); var abierta = Abierta; bool Es(Sitio x) => x.Ruta == ruta.V && x.Extension?.Id == abierta; var i = visibles.FindIndex(Es); luz.Translation = new(0, (float)(Math.Max(0, i) * Alto), 0);
+            var visibles = Visibles.ToList(); bool Es(Sitio x) => x.Ruta == ruta.V && x.Extension == null; var i = visibles.FindIndex(Es); luz.Translation = new(0, (float)(Math.Max(0, i) * Alto), 0);
             return Columna(0, visibles.Select(x =>
             {
                 var si = Es(x); var color = si ? C.Acento : C.Suave; var cuenta = x.Ruta == Ruta.Termux ? m.Resumen?.Comandos.Length ?? 0 : x.Ruta == Ruta.Grupos ? m.Resumen?.Invitaciones ?? 0 : 0;
@@ -83,7 +82,7 @@ public sealed partial class Marco : Grid
     }
     FrameworkElement Arriba()
     {
-        var titulo = new Zona(ConExtensiones(ruta), () => Texto(Abierta != null ? m.Secciones!.Extensiones.Abierta!.Value.Cual.Name : Sitios.First(x => x.Ruta == ruta.V).Nombre, Letra.Seccion, lineas: 1).Margen(32)); var tira = new Border { Child = titulo, Background = B(Nada) }.Estira(); tira.Loaded += (_, _) => Ventana.Arrastre(tira, true);
+        var titulo = new Zona(ruta, () => Texto(Sitios.First(x => x.Ruta == ruta.V).Nombre, Letra.Seccion, lineas: 1).Margen(32)); var tira = new Border { Child = titulo, Background = B(Nada) }.Estira(); tira.Loaded += (_, _) => Ventana.Arrastre(tira, true);
         var buscar = Pulsable(Caja(Fila(9, Icono(Iconos.Buscar, 16, C.Suave), Texto("Buscar", Letra.Menor, C.Suave, 1).Estira(), Texto("Ctrl K", Letra.Etiqueta, C.Suave, 1)), C.Campo, borde: C.Linea).Con(b => b.Padding = new(12, 0, 10, 0)), "Buscar secciones y proyectos", Buscar); buscar.Height = 36; buscar.Width = 220; buscar.VerticalAlignment = VerticalAlignment.Center;
         var avisos = new Zona(m, () => BotonIcono(Iconos.Aviso, "Avisos", Avisos, m.Resumen is { } r && r.Comandos.Length + r.Invitaciones > 0));
         var cara = new Zona(m, () => { var b = Pulsable(Avatar(m.Cuenta?.Nombre, m.Cuenta?.Foto, 32), "Tu cuenta", () => Ir(Ruta.Ajustes)); b.CornerRadius = new(16); b.VerticalAlignment = VerticalAlignment.Center; ToolTipService.SetToolTip(b, m.Cuenta?.Nombre ?? "Tu cuenta"); return b; });

@@ -10,7 +10,8 @@ namespace IceGloo;
 /// <summary>Inicio, Planes y Ajustes.</summary>
 public static partial class Pantallas
 {
-    public static FrameworkElement Inicio(Modelo m) => EnPagina(new Zona(m, () =>
+    public static FrameworkElement Inicio(Modelo m) => EnPagina(Columna(16, new Zona(m, () => InicioArriba(m)), m.Secciones is { } s ? Paneles(s.Extensiones) : null, new Zona(m, () => InicioAbajo(m))));
+    static FrameworkElement InicioArriba(Modelo m)
     {
         var r = m.Resumen; var k = m.Cuenta;
         var cabeza = Fila(12, Titular("Hola" + (k == null ? "" : ", " + k.Nombre.Split(' ')[0]), r != null ? Logica.Contar(r.Ias.Length, "IA conectada", "IA conectadas") + " · " + Logica.Contar(r.Proyectos.Length, "proyecto", "proyectos") : m.Fallo == null ? "Cargando tu espacio…" : null).Estira(), m.Cargando ? Girando(20).Margen(10, 10, 10, 10) : BotonIcono(Iconos.Recargar, "Actualizar", () => _ = m.Cargar()));
@@ -23,13 +24,18 @@ public static partial class Pantallas
                 Dato("IA conectadas", Ruta.Conectores, Cifra("ias", r.Ias.Length), Texto(r.Ias.Length == 0 ? "Ninguna todavía" : string.Join(", ", r.Ias.Take(2)), Letra.Menor, C.Suave, 2)),
                 Dato("Termux", Ruta.Termux, Icono(Iconos.Termux, 24, r.Terminal ? C.Verde : C.Suave).AlInicio().Margen(arr: 6, aba: 6), Texto(r.Terminal ? "Conectado" : "Sin terminal abierta", Letra.Menor, r.Terminal ? C.Verde : C.Suave)),
                 Dato("Publicaciones", Ruta.Biblioteca, Cifra("publicaciones", r.Publicaciones), Texto("En la Store", Letra.Menor, C.Suave)),
-            ], 4),
+            ], 4));
+    }
+    static FrameworkElement? InicioAbajo(Modelo m)
+    {
+        if (m.Resumen is not { } r) return null; var k = m.Cuenta;
+        return Columna(16,
             Rotulo("Proyectos recientes").Margen(arr: 10),
             r.Proyectos.Length == 0 ? Tarjeta(Columna(2, Texto("Todavía no tienes proyectos.", Letra.Fuerte), Texto("Los que crees en Studio aparecerán aquí.", Letra.Menor, C.Suave))) : EnBaldosas(320, r.Proyectos.Take(6).Select(p => Tarjeta(Columna(4,
                 Fila(10, Texto(p.Name, Letra.Fuerte, lineas: 1).Estira(), p.IsTeam ? Chapa("Team") : p.OwnerId == k?.Perfil.UserId ? Chapa("Mío", C.Suave) : Chapa("De un grupo", C.Verde)), Texto(Logica.Hace(p.UpdatedAt), Letra.Menor, C.Suave)), alPulsar: () => Marco.AbrirProyecto(p.Id))), 2),
             Rotulo("Accesos rápidos").Margen(arr: 10),
             EnBaldosas(150, new[] { ("Studio", Iconos.Studio, Ruta.Studio), ("Terminal", Iconos.Termux, Ruta.Termux), ("Conectores", Iconos.Conectores, Ruta.Conectores), ("Planes", Iconos.Planes, Ruta.Planes) }.Select(x => Tarjeta(Fila(12, Icono(x.Item2, 20, C.Acento), Texto(x.Item1, Letra.Fuerte, lineas: 1).Estira()), relleno: 14, alPulsar: () => Marco.Ir(x.Item3))), 4));
-    }));
+    }
 
     public static FrameworkElement Planes()
     {

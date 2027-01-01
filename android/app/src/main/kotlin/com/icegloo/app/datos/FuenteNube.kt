@@ -65,14 +65,20 @@ class FuenteNube(private val sb: SupabaseClient) : Fuente {
     private inline fun <reified T> JsonElement.como(): T = JSON.decodeFromJsonElement(this)
 
     // ---- Extensiones ----
-    override suspend fun extensiones() = sb.from("ice_extensions").select(Columns.raw("id, name, description, version, permissions, section, theme, published")) { order("updated_at", Order.DESCENDING); limit(200) }.decodeList<Agregado>()
+    override suspend fun extensiones() = sb.from("ice_extensions").select(Columns.raw("id, name, description, version, permissions, section, theme, published, kind, panel, panel_height, tool, icon, fullscreen, owner_id")) { order("updated_at", Order.DESCENDING); limit(200) }.decodeList<Agregado>()
     override suspend fun misExtensiones() = sb.from("ice_extension_users").select(Columns.raw("extension_id, granted")).decodeList<Puesta>()
     override suspend fun agregarExtension(id: String, permisos: List<String>) { sb.postgrest.rpc("add_extension", buildJsonObject { put("p_id", id); putJsonArray("p_granted") { permisos.forEach { add(it) } } }) }
     override suspend fun quitarExtension(id: String) { sb.from("ice_extension_users").delete { filter { eq("extension_id", id); eq("user_id", yo) } } }
     override suspend fun archivosExtension(id: String) = sb.from("ice_extensions").select(Columns.raw("files")) { filter { eq("id", id) } }.decodeSingleOrNull<Archivos>()?.files ?: throw Explicado("Esa extensión ya no está disponible.")
     override suspend fun leerDatos(id: String, comun: Boolean, clave: String, exacta: Boolean) = sb.postgrest.rpc("extension_read", buildJsonObject { put("p_id", id); put("p_shared", comun); put("p_key", clave); put("p_exact", exacta) }).decodeList<DatoExtension>()
     override suspend fun escribirDato(id: String, comun: Boolean, clave: String, valor: JsonElement) { sb.postgrest.rpc("extension_write", buildJsonObject { put("p_id", id); put("p_shared", comun); put("p_key", clave); put("p_value", valor) }) }
-    override suspend fun publicarExtension(proyecto: String) { sb.postgrest.rpc("publish_extension", buildJsonObject { put("p_project", proyecto) }) }
+    override suspend fun publicarExtension(proyecto: String) = sb.postgrest.rpc("publish_extension", buildJsonObject { put("p_project", proyecto) }).data.trim() != "null"
+    override suspend fun entrarExtension(id: String, aceptar: Boolean) = sb.postgrest.rpc("extension_login", buildJsonObject { put("p_id", id); put("p_accept", aceptar) }).data.let { Json.decodeFromString<Registro?>(it) }
+    override suspend fun envios() = sb.from("ice_extension_reviews").select(Columns.raw("id, name, description, version, permissions, kind, section, panel, tool, status, note, owner_id, updated_at")) { order("updated_at", Order.ASCENDING); limit(200) }.decodeList<Envio>()
+    override suspend fun archivosEnvio(id: String) = sb.from("ice_extension_reviews").select(Columns.raw("files")) { filter { eq("id", id) } }.decodeSingleOrNull<Archivos>()?.files ?: throw Explicado("Ese envío ha cambiado. Actualiza la lista.")
+    override suspend fun revisarEnvio(id: String, bien: Boolean, nota: String) { sb.postgrest.rpc("review_extension", buildJsonObject { put("p_id", id); put("p_ok", bien); put("p_note", nota) }) }
+    override suspend fun desarrolladores() = sb.postgrest.rpc("list_devs").decodeList<Desarrollador>()
+    override suspend fun ponerDesarrollador(usuario: String, si: Boolean) { sb.postgrest.rpc("set_dev", buildJsonObject { put("p_username", usuario); put("p_on", si) }) }
     override suspend fun retirarExtension(id: String) { sb.postgrest.rpc("withdraw_extension", buildJsonObject { put("p_id", id) }) }
 
     // ---- Studio ----

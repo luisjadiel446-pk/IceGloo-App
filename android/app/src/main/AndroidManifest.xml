@@ -26,5 +26,12 @@
                 <data android:scheme="icegloo" android:host="login" />
             </intent-filter>
         </activity>
+        <!-- Una extensión pesada, cada una en su propia tarea. Su icono lo abre el sistema en nombre de la app: no hace falta exportarla. -->
+        <activity
+            android:name=".ui.pantallas.ExtensionActivity"
+            android:exported="false"
+            android:documentLaunchMode="intoExisting"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>

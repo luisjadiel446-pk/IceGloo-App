@@ -35,6 +35,7 @@ public class ServidorFalso : HttpMessageHandler
         _ when ruta.Contains("/rpc/username_available") => (200, "true"),
         _ when metodo != "GET" => (204, ""),
         _ when ruta.Contains("/ice_profiles") => (200, """[{"user_id":"yo","username":"ana_01","avatar":null,"display_name":"Ana Ruiz","bio":"Hago juegos pequeños."}]"""),
+        _ when ruta.Contains("/ice_devs") => (200, "[]"),
         _ when ruta.Contains("/ice_admins") => (200, Admin ? """[{"slot":1}]""" : "[]"),
         _ when ruta.Contains("/ice_file_versions") => (200, "[" + string.Join(",", new[] { 0, 0, 1, 2, 2, 2, 4, 5, 5, 7, 8, 8, 8, 8, 10, 12, 12 }.Select(d => $$"""{"created_at":"{{Hace(d * 86400)}}"}""")) + "]"),
         _ when ruta.Contains("/store_items") => (200, """[{"id":"a"},{"id":"c"},{"id":"d"}]"""),

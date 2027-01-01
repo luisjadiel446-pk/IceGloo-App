@@ -127,14 +127,16 @@
     // Solo en las extensiones: pide las cosas a la app, que decide según lo que la persona aceptó.
     if (extension) {
       const waiting = new Map();
-      let last = 0;
+      let last = 0, back = null;
       const ask = (what, data) => new Promise((done, fail) => {
         const n = ++last;
         post({ type: "ask", n: n, what: what, data: JSON.stringify(data || {}) });
         waiting.set(n, [done, fail]);
       });
       window.addEventListener("message", (event) => {
-        if (event.source !== window.parent || !event.data || event.data.type !== "answer") return;
+        if (event.source !== window.parent || !event.data) return;
+        if (event.data.type === "back") { let seguir = true; try { seguir = !back || back() !== true; } finally { if (seguir) ask("cerrar"); } return; }
+        if (event.data.type !== "answer") return;
         const pair = waiting.get(event.data.n);
         if (!pair) return;
         waiting.delete(event.data.n);
@@ -149,8 +151,11 @@
       own.leer = (clave) => ask("leer", { clave: String(clave) });
       window.IceGloo = Object.freeze({
         perfil: () => ask("perfil"), proyectos: () => ask("proyectos"), archivos: (id) => ask("archivos", { id: String(id) }), grupos: () => ask("grupos"),
-        datos: Object.freeze(own), comun: Object.freeze(box(true)), tema: Object.freeze(extension)
+        entrar: () => ask("entrar"), proyecto: () => ask("proyecto"), cerrar: () => ask("cerrar"), alVolver: (hacer) => { back = hacer; },
+        datos: Object.freeze(own), comun: Object.freeze(box(true)), tema: Object.freeze({ oscuro: extension.oscuro, colores: extension.colores })
       });
+      // Con sitios limitados, una conexión directa se saltaría la lista.
+      if (extension.internet.indexOf("*") < 0) for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection"]) { try { delete window[name]; } catch (e) { window[name] = undefined; } }
       for (const name of Object.keys(extension.colores)) document.documentElement.style.setProperty("--ice-" + name, extension.colores[name]);
       document.documentElement.style.colorScheme = extension.oscuro ? "dark" : "light";
     }
@@ -158,6 +163,13 @@
 
   const inlineJson = (value) => JSON.stringify(value).replace(/</g, "\\u003c");
   const safeScript = (code) => code.replace(/<\/(script)/gi, "<\\/$1");
+
+  // Una extensión solo se conecta a los sitios que la persona aceptó. cdn.jsdelivr.net sirve las bibliotecas que usa el propio visor.
+  function policy(extension) {
+    const sites = extension.internet.concat("cdn.jsdelivr.net").map((name) => `https://${name} wss://${name}`).join(" ");
+    const all = `'unsafe-inline' data: blob: ${sites}`;
+    return `default-src ${all}; script-src 'unsafe-eval' ${all}; img-src ${all} ${extension.fotos || ""}; object-src 'none'; base-uri 'none'; form-action ${sites}`;
+  }
 
   async function build(entry, storage, extension) {
     let source = files[entry];
@@ -248,6 +260,12 @@
     const boot = page.createElement("script");
     boot.textContent = safeScript(`(${bootstrap.toString()})(${inlineJson(storage)}, ${inlineJson(files)}, ${inlineJson(entry)}, ${inlineJson(extension)});`);
     page.head.prepend(boot);
+    if (extension && extension.internet.indexOf("*") < 0) {
+      const rules = page.createElement("meta");
+      rules.httpEquiv = "Content-Security-Policy";
+      rules.content = policy(extension);
+      page.head.prepend(rules);
+    }
     return "<!doctype html>\n" + page.documentElement.outerHTML;
   }
 

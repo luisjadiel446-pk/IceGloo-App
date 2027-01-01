@@ -1,0 +1,10 @@
+/* Un panel vive dentro de Inicio: usa los colores de la app. */
+* { box-sizing: border-box; }
+body { margin: 0; padding: 14px 16px; background: var(--ice-panel); color: var(--ice-texto); font: 15px/1.4 system-ui, sans-serif; }
+p { display: flex; align-items: baseline; gap: 12px; margin: 0 0 12px; }
+strong { font-size: 34px; line-height: 1.1; }
+span { min-width: 0; color: var(--ice-suave); overflow-wrap: anywhere; }
+form { display: flex; gap: 8px; }
+input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--ice-linea); border-radius: 10px; background: var(--ice-campo); color: inherit; font: inherit; }
+button { padding: 10px 14px; border: 0; border-radius: 10px; background: var(--ice-relleno); color: var(--ice-sobreRelleno); font: 600 14px system-ui, sans-serif; }
+input:focus-visible, button:focus-visible { outline: 2px solid var(--ice-acento); outline-offset: 2px; }

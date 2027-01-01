@@ -21,7 +21,7 @@ public static class Equipo
     public const string Carpeta = "IceGloo Beta";
 #endif
     public static readonly string Datos = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Carpeta);
-    public static readonly string Nombre = "3.0.0 beta 2";
+    public static readonly string Nombre = "3.0.0 beta 3";
 
     public static void Copiar(string texto)
     {
@@ -107,6 +107,7 @@ public sealed class Guardado : IRecuerdo
         try { if (File.Exists(ruta)) { var b = File.ReadAllBytes(ruta); if (cifrado) b = ProtectedData.Unprotect(b, null, DataProtectionScope.CurrentUser); datos = JsonSerializer.Deserialize<Dictionary<string, string>>(b) ?? []; } }
         catch (Exception e) when (e is IOException or CryptographicException or JsonException or UnauthorizedAccessException) { }
     }
+    public string[] Claves => [.. datos.Keys];
     public string? Leer(string nombre) => datos.GetValueOrDefault(nombre);
     public void Poner(string nombre, string? valor)
     {

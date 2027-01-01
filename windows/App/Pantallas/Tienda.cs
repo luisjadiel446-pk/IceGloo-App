@@ -39,7 +39,7 @@ public static partial class Pantallas
     public static FrameworkElement Store(Tienda t, Extensiones x, bool admin)
     {
         _ = x.Cargar(x.Lista);
-        var apartado = new Dato<int>(0); var texto = new Dato<string>(""); var busca = new Campo(null, pista: "Buscar en la Store", nombre: "Buscar en la Store"); busca.Cambia += () => texto.V = busca.Valor.Trim();
+        var apartado = new Dato<int>(0); var clase = new Dato<int>(0); var texto = new Dato<string>(""); var busca = new Campo(null, pista: "Buscar en la Store", nombre: "Buscar en la Store"); busca.Cambia += () => texto.V = busca.Valor.Trim();
         void Usar(Publicacion p) { if (Logica.EsDescarga(p.Category)) Equipo.Abrir(t.EnlaceDescarga(p)); else _ = t.Abrir(p, Marco.Ver); }
         async void Subir()
         {
@@ -48,12 +48,12 @@ public static partial class Pantallas
             t.Aviso = null; Capas.Hoja("Publicar una app", Iconos.Paquete, cerrar => FormularioStore(null, System.IO.Path.GetFileNameWithoutExtension(nombre), true, t, (ficha, icono) => _ = t.SubirApp(nombre, datos, ficha, icono, cerrar)));
         }
         void Detalle(Publicacion x) => Capas.Hoja("Ficha", null, cerrar => new Zona(t, () => t.Todas.FirstOrDefault(p => p.Id == x.Id) is { } p ? DetalleStore(t, p, () => Usar(p), cerrar) : null), 520, true);
-        return Pagina(t, "Store", "Páginas, juegos y apps de la comunidad.", () => [new Zona([apartado, texto, x], () =>
+        return Pagina(t, "Store", "Páginas, juegos y apps de la comunidad.", () => [new Zona([apartado, clase, texto, x], () =>
         {
             var filtro = Apartados[apartado.V].Clave; var vistas = t.Todas.Where(p => (filtro == null || (filtro == "mias" ? p.OwnerId == t.Yo : p.Category == filtro)) && $"{p.Title} {p.Description}".Contains(texto.V, StringComparison.CurrentCultureIgnoreCase)).ToList();
-            var extensiones = filtro is null or "extensiones" ? x.Todas.Where(e => e.Published && $"{e.Name} {e.Description}".Contains(texto.V, StringComparison.CurrentCultureIgnoreCase)).ToList() : [];
+            var extensiones = filtro is null or "extensiones" ? x.Todas.Where(e => e.Published && (filtro == null || clase.V == 0 || e.Pesada == (clase.V == 2)) && $"{e.Name} {e.Description}".Contains(texto.V, StringComparison.CurrentCultureIgnoreCase)).ToList() : [];
             if (filtro == "extensiones" && x.Aviso is { Error: true }) return AvisoLinea(x.Aviso);
-            if (vistas.Count == 0 && extensiones.Count == 0) return Vacio(Iconos.Store, texto.V == "" ? "Aún no hay nada aquí" : $"Nada coincide con «{texto.V}»", texto.V == "" ? filtro == "extensiones" ? "Las publica administración. Vuelve pronto." : "Publica tu proyecto desde Studio." : "Prueba con otra palabra.");
+            if (vistas.Count == 0 && extensiones.Count == 0) return Vacio(Iconos.Store, texto.V == "" ? "Aún no hay nada aquí" : $"Nada coincide con «{texto.V}»", texto.V == "" ? filtro == "extensiones" ? "Las crean los desarrolladores de IceGloo. Vuelve pronto." : "Publica tu proyecto desde Studio." : "Prueba con otra palabra.");
             return EnBaldosas(330, extensiones.Select(e => FichaExtension(x, e, admin)).Concat<UIElement>(vistas.Select(p =>
             {
                 var boton = p.Review != "aprobado" ? ChapaRevision(p) : BotonIcono(Logica.EsDescarga(p.Category) ? Iconos.Descargar : Iconos.Jugar, (Logica.EsDescarga(p.Category) ? "Descargar " : "Abrir ") + p.Title, () => Usar(p), color: C.Acento).Con(b => b.Background = B(C.Relleno, .16));
@@ -62,7 +62,8 @@ public static partial class Pantallas
                 if (boton != null) { boton.HorizontalAlignment = HorizontalAlignment.Right; boton.VerticalAlignment = VerticalAlignment.Center; boton.Margin = new(0, 0, 16, 0); }
                 return new Grid { Children = { ficha, boton ?? new Border() } };
             })), 3);
-        })], Columna(12, Fila(12, busca.Estira(), Boton("Publicar una app", Subir, Tono.Borde, Iconos.Subir)), new Zona(apartado, () => Filtros([.. Apartados.Select(a => a.Nombre)], apartado.V, i => apartado.V = i))));
+        })], Columna(12, Fila(12, busca.Estira(), Boton("Publicar una app", Subir, Tono.Borde, Iconos.Subir)), new Zona(apartado, () => Filtros([.. Apartados.Select(a => a.Nombre)], apartado.V, i => apartado.V = i)),
+            new Zona([apartado, clase], () => Apartados[apartado.V].Clave != "extensiones" ? null : Filtros(["Todas", "Ligeras", "Pesadas"], clase.V, i => clase.V = i))));
     }
     static FrameworkElement DetalleStore(Tienda t, Publicacion p, Action usar, Action cerrar)
     {

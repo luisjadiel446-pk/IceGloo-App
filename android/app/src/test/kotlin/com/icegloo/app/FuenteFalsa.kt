@@ -23,7 +23,9 @@ val GRUPOS = listOf(Grupo("g1", "Estudio Norte", "Juegos pequeños los fines de 
 val EXTENSIONES = listOf(
     Agregado("x1", "Notas", "Notas para ti y un tablón para todos los que la usan.", "1.0", listOf("perfil"), "index.html"),
     Agregado("x2", "Aurora", "Verdes y violetas para toda la app.", "1.0", theme = Json.parseToJsonElement(Plantilla.ASPECTO.leer().getValue("extension.json")).jsonObject["tema"]!!.jsonObject),
-    Agregado("x3", "Panel de grupos", "Tareas y calendario para cada grupo.", "2.1", listOf("grupos", "perfil"), "index.html"),
+    Agregado("x3", "Panel de grupos", "Tareas y calendario para cada grupo.", "2.1", listOf("grupos", "internet:api.ejemplo.com", "perfil"), "index.html", icon = Plantilla.SECCION.leer().getValue("icono.png")),
+    Agregado("x4", "El tiempo", "La temperatura de tu ciudad, en Inicio.", "1.0", listOf("internet:api.open-meteo.com"), panel = "index.html", alto = 150),
+    Agregado("x5", "Revisor", "Avisa de lo que conviene arreglar en un proyecto.", "1.0", listOf("proyectos"), tool = "index.html"),
 )
 
 /** Lo que una prueba no espera usar falla con su nombre. */
@@ -61,7 +63,7 @@ open class FuenteFalsa : Fuente by nada() {
     override suspend fun agentes(proyecto: String?) = listOf(Agente("c1", "Claude", "Revisa y coordina", true), Agente("c2", "Gemini", "", false, "gemini", "gemini-3-flash", "La clave ya no sirve."))
     override suspend fun apps() = listOf(AppConectada("c1", "Claude", true, false, hace(90000), hace(200)))
     override suspend fun conexiones(): List<ConexionMcp> = listOf(ConexionMcp("m1", "Documentación", "https://docs.ejemplo.com/mcp", List(4) { Herramienta("h$it") }, hace(7000)))
-    var puestas = listOf(Puesta("x1", listOf("perfil")), Puesta("x2", emptyList()))
+    var puestas = listOf(Puesta("x1", listOf("perfil")), Puesta("x2", emptyList()), Puesta("x3", listOf("grupos", "internet:api.ejemplo.com")))
     val datos = LinkedHashMap<Pair<Boolean, String>, JsonElement>()
     override suspend fun extensiones() = EXTENSIONES
     override suspend fun misExtensiones() = puestas
@@ -70,7 +72,14 @@ open class FuenteFalsa : Fuente by nada() {
     override suspend fun archivosExtension(id: String) = Plantilla.SECCION.leer()
     override suspend fun leerDatos(id: String, comun: Boolean, clave: String, exacta: Boolean) = datos.filter { (k, _) -> k.first == comun && if (exacta) k.second == clave else k.second.startsWith(clave) }.map { (k, v) -> DatoExtension(k.second, v, "ana_01", true, hace(1)) }
     override suspend fun escribirDato(id: String, comun: Boolean, clave: String, valor: JsonElement) { if (valor is JsonNull) datos.remove(comun to clave) else datos[comun to clave] = valor }
-    override suspend fun publicarExtension(proyecto: String) { hechos += "publicar extensión $proyecto" }
+    override suspend fun publicarExtension(proyecto: String) = true.also { hechos += "publicar extensión $proyecto" }
+    var registro: Registro? = null
+    override suspend fun entrarExtension(id: String, aceptar: Boolean) = (registro ?: if (aceptar) Registro("r-$id", "c1") else null).also { registro = it }
+    override suspend fun envios() = listOf(Envio("v1", "Radio Norte", "Emisoras del norte en directo.", "0.3", listOf("internet:api.radio.com", "perfil"), "pesada", "index.html", dueno = "leo", fecha = hace(3000)), Envio("v2", "Marea", "Azules suaves.", "1.0", status = "rechazado", nota = "El texto se lee mal en claro.", dueno = "yo", fecha = hace(9000)))
+    override suspend fun archivosEnvio(id: String) = Plantilla.SECCION.leer()
+    override suspend fun revisarEnvio(id: String, bien: Boolean, nota: String) { hechos += "revisar $id $bien $nota" }
+    override suspend fun desarrolladores() = listOf(Desarrollador("leo_dev", hace(400000)))
+    override suspend fun ponerDesarrollador(usuario: String, si: Boolean) { hechos += "dev $usuario $si" }
     override suspend fun terminales() = listOf(SesionTerminal("p1", false, Instant.now().toString()))
     override suspend fun comandos() = listOf(ComandoTerminal(1, "p1", "Claude", "npm test", "pendiente", creado = hace(5)), ComandoTerminal(0, "p1", "Claude", "ls -la", "terminado", "aprobado", "index.html\nstyles.css\n", 0, hace(400)))
     override suspend fun decidir(id: Long, si: Boolean): Boolean { hechos += "decidir $id $si"; return true }

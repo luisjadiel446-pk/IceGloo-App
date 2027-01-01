@@ -54,7 +54,7 @@ La beta se instala como «IceGloo Beta», al lado de la 2.0.0. La sesión se gua
 
 ## Extensiones
 
-Agregados que publica administración y que cambian los colores de la app o le suman secciones. Cómo se hacen: [docs/extensiones.md](docs/extensiones.md).
+Agregados de la Store. Las ligeras cambian o amplían la app; las pesadas son programas completos con ventana e icono propios. Las crean administración y quien tenga el rol de desarrollador. Cómo se hacen: [docs/extensiones.md](docs/extensiones.md).
 
 ## Base de datos
 

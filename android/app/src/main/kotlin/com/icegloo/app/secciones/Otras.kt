@@ -4,7 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.icegloo.app.datos.*
+import com.icegloo.app.logica.PLANTILLA
 import com.icegloo.app.logica.correoValido
+import com.icegloo.app.logica.leerExtension
 import com.icegloo.app.logica.usuarioValido
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -192,18 +194,22 @@ class Termux(f: Fuente, ambito: CoroutineScope) : Seccion(f, ambito) {
     fun ponerAutomaticos(si: Boolean) = hacer { f.ponerAutomaticos(si); automaticos = si }
 }
 
-enum class PestanaAdmin(val nombre: String) { REVISION("Por revisar"), STORE("Store"), CUENTAS("Cuentas"), REGISTRO("Registro") }
+enum class PestanaAdmin(val nombre: String) { REVISION("Por revisar"), EXTENSIONES("Extensiones"), STORE("Store"), CUENTAS("Cuentas"), REGISTRO("Registro") }
 class Admin(f: Fuente, ambito: CoroutineScope) : Seccion(f, ambito) {
     var totales by mutableStateOf<Totales?>(null); private set
     var pestana by mutableStateOf(PestanaAdmin.REVISION); private set
     var articulos by mutableStateOf<List<ArticuloAdmin>>(emptyList()); private set
     var cuentas by mutableStateOf<List<CuentaAdmin>>(emptyList()); private set
     var registro by mutableStateOf<List<Apunte>>(emptyList()); private set
+    var envios by mutableStateOf<List<Envio>>(emptyList()); private set
+    var desarrolladores by mutableStateOf<List<Desarrollador>>(emptyList()); private set
+    var autores by mutableStateOf<Map<String, Perfil>>(emptyMap()); private set
     var busca = ""
     override suspend fun leer() = coroutineScope {
         val t = async { runCatching { f.totales() }.getOrNull() }
         when (pestana) {
             PestanaAdmin.REVISION, PestanaAdmin.STORE -> articulos = f.articulos(pestana == PestanaAdmin.REVISION, busca)
+            PestanaAdmin.EXTENSIONES -> { val d = async { f.desarrolladores() }; val e = f.envios().filter { it.status == "pendiente" }; autores = f.personas(e.map { it.dueno }.distinct()); envios = e; desarrolladores = d.await() }
             PestanaAdmin.CUENTAS -> cuentas = f.cuentas(busca)
             PestanaAdmin.REGISTRO -> registro = f.registro(false)
         }
@@ -218,5 +224,13 @@ class Admin(f: Fuente, ambito: CoroutineScope) : Seccion(f, ambito) {
     fun correo(c: CuentaAdmin, nuevo: String) { if (!correoValido(nuevo.trim())) { fallo("Escribe un correo válido."); return }; hacer("Correo cambiado y recuperación enviada.") { f.cambiarCorreoDe(c.id, nuevo.trim()); leer() } }
     fun suspender(c: CuentaAdmin) = hacer(if (c.suspended) "Cuenta reactivada." else "Cuenta suspendida.") { f.suspender(c.id, !c.suspended); leer() }
     fun restablecer(c: CuentaAdmin) = hacer("Perfil restablecido.") { f.restablecerPerfil(c.id); leer() }
+    /** Se prueba con datos inventados: lo que aún no se ha revisado no ve nada de la cuenta. */
+    fun probar(e: Envio, ver: (EnVisor) -> Unit) = hacer {
+        val a = f.archivosEnvio(e.id); val x = leerExtension(a); val cual = x.pagina ?: throw Explicado("Solo cambia los colores: míralos en su código.")
+        ver(EnVisor("envio-${e.id}", a, cual, puente = PuentePrueba(x, "ejemplo" to PLANTILLA)))
+    }
+    fun codigo(e: Envio, luego: (Map<String, String>) -> Unit) = hacer { luego(f.archivosEnvio(e.id)) }
+    fun revisar(e: Envio, bien: Boolean, motivo: String = "") = hacer(if (bien) "Aprobada: ya se ve en la Store." else "Rechazada. Su autor verá el motivo.") { f.revisarEnvio(e.id, bien, motivo); leer() }
+    fun desarrollador(usuario: String, si: Boolean) { val u = usuario.trim().removePrefix("@"); hacer(if (si) "@$u ya puede crear extensiones." else "@$u ya no puede publicar extensiones.") { f.ponerDesarrollador(u, si); leer() } }
     fun exportar(luego: (List<Apunte>) -> Unit) = hacer { luego(f.registro(true)) }
 }

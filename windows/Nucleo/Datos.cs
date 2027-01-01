@@ -46,7 +46,17 @@ public record Aviso(string Texto, bool Error = false);
 /// <summary>Una página lista para abrirse en el visor.</summary>
 public record EnVisor(string Id, IReadOnlyDictionary<string, string> Archivos, string Principal, bool Completa = false, string Orientacion = "any", string Titulo = "", Puente? Puente = null);
 /// <summary>Una extensión. El tema llega como el texto que escribió su autor.</summary>
-public record Agregado(string Id, string Name, string Description, string Version, string[] Permissions, string? Section, string? Theme, bool Published = true);
+public record Agregado(string Id, string Name, string Description, string Version, string[] Permissions, string? Section, string? Theme, bool Published = true,
+    string? Panel = null, int PanelHeight = 180, string? Tool = null, string? Icon = null, string OwnerId = "", int Revision = 1)
+{
+    /// <summary>Una sección completa es lo que distingue a las pesadas.</summary>
+    public bool Pesada => Section != null;
+}
+/// <summary>Lo que un desarrollador ha mandado a revisar.</summary>
+public record Envio(string Id, string Name, string Description, string Version, string[] Permissions, string Kind, string Status, string Note, string OwnerId, string UpdatedAt) { public bool Pesada => Kind == "pesada"; }
+public record Desarrollador(string Username, string CreatedAt);
+/// <summary>El registro en una extensión: su identificador solo vale en ella y el código, una vez.</summary>
+public record Registro(string Id, string Codigo);
 public record Puesta(string ExtensionId, string[] Granted);
 public record DatoExtension(string Key, System.Text.Json.Nodes.JsonNode? Value, string? Author, bool Mine, string UpdatedAt);
 
@@ -139,7 +149,14 @@ public interface IFuente
     Task<DatoExtension[]> LeerDatos(string id, bool comun, string clave, bool exacta);
     /// <summary>Con null se borra.</summary>
     Task EscribirDato(string id, bool comun, string clave, System.Text.Json.Nodes.JsonNode? valor);
-    Task PublicarExtension(string proyecto);
+    /// <summary>true si ya está en la Store; false si queda esperando revisión.</summary>
+    Task<bool> PublicarExtension(string proyecto);
+    Task<Registro?> EntrarExtension(string id, bool aceptar);
+    Task<Envio[]> Envios();
+    Task<Dictionary<string, string>> ArchivosEnvio(string id);
+    Task RevisarEnvio(string id, bool bien, string nota);
+    Task<Desarrollador[]> Desarrolladores();
+    Task PonerDesarrollador(string usuario, bool si);
     Task RetirarExtension(string id);
 
     Task<SesionTerminal[]> Terminales();

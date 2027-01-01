@@ -51,4 +51,4 @@ echo "OK  sin cierres"
 # El visor de páginas, con la WebView de este Android.
 adb install -r "$3"; adb install -r "$4"
 adb shell am instrument -w com.icegloo.app.test/androidx.test.runner.AndroidJUnitRunner | tee "$OUT/visor.txt"
-grep -q "OK (3 tests)" "$OUT/visor.txt" || { adb logcat -d | grep -i "chromium" | tail -20; echo "FALLA  el visor"; exit 1; }
+grep -q "OK (5 tests)" "$OUT/visor.txt" || { adb logcat -d | grep -i "chromium" | tail -20; echo "FALLA  el visor"; exit 1; }

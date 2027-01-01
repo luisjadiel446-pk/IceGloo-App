@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -86,34 +87,36 @@ private fun Dentro(modelo: Modelo) {
     val ruta = camino.last()
     val ir = { destino: Ruta ->
         buscando = false; avisos = false
-        if (destino == Ruta.EXTENSIONES) modelo.secciones?.extensiones?.salir()
         // Las pestañas de abajo no se acumulan: «atrás» vuelve a Inicio.
         camino = when { destino == ruta -> camino; destino == Ruta.INICIO -> listOf(destino); destino in PRINCIPALES -> listOf(Ruta.INICIO, destino); else -> (camino - destino) + destino }
     }
     val abrirProyecto = { id: String -> ir(Ruta.STUDIO); modelo.secciones?.taller?.abrir(id); Unit }
     val admin = modelo.cuenta?.admin == true
-    val abrirExtension = { e: Agregado -> ir(Ruta.EXTENSIONES); modelo.secciones?.extensiones?.entrar(e); Unit }
+    val crea = modelo.cuenta?.crea == true
+    val contexto = LocalContext.current
+    val abrirExtension = { e: Agregado -> buscando = false; ExtensionActivity.abrir(contexto, e) }
+    modelo.secciones?.extensiones?.let { x -> LaunchedEffect(x.todas, x.puestas) { if (x.lista) Accesos.alDia(contexto, x) } }
     BackHandler(camino.size > 1) { camino = camino.dropLast(1) }
     LaunchedEffect(ruta) { if (ruta == Ruta.AJUSTES) modelo.cargarSeguridad() }
     Armazon(ruta, modelo.cuenta, modelo.resumen?.let { it.comandos.isNotEmpty() || it.invitaciones > 0 } == true, { camino = camino.dropLast(1) }, { buscando = true }, { avisos = true }, ir) {
         val s = modelo.secciones
         when (it) {
-            Ruta.INICIO -> Inicio(modelo.cuenta, modelo.resumen, modelo.cargando, modelo.fallo, modelo::cargar, abrirProyecto, ir)
+            Ruta.INICIO -> Inicio(modelo.cuenta, modelo.resumen, modelo.cargando, modelo.fallo, modelo::cargar, abrirProyecto, ir) { modelo.secciones?.extensiones?.let { x -> paneles(x) } }
             Ruta.MAS -> Mas(modelo.cuenta, modelo.secciones?.extensiones?.conSeccion.orEmpty(), abrirExtension, ir)
             Ruta.PLANES -> Planes()
             Ruta.AJUSTES -> Ajustes(modelo.cuenta, modelo.apariencia, modelo)
             Ruta.NOVEDADES -> NovedadesPantalla()
             else -> if (s != null) when (it) {
-                Ruta.STUDIO -> Studio(s.taller, s.extensiones.takeIf { admin }, { pagina = it }) { ir(Ruta.COLABORAR) }
+                Ruta.STUDIO -> Studio(s.taller, s.extensiones, admin, crea, { pagina = it }) { ir(Ruta.COLABORAR) }
                 Ruta.STORE -> Store(s.tienda, s.extensiones, admin, { pagina = it }, abrirExtension)
-                Ruta.EXTENSIONES -> ExtensionesPantalla(s.extensiones, admin, abrirProyecto) { ir(Ruta.STORE) }
+                Ruta.EXTENSIONES -> ExtensionesPantalla(s.extensiones, admin, crea, abrirProyecto, abrirExtension) { ir(Ruta.STORE) }
                 Ruta.BIBLIOTECA -> BibliotecaPantalla(s.biblioteca, { pagina = it }, abrirProyecto, { ir(Ruta.STORE) })
                 Ruta.GRUPOS -> GruposPantalla(s.grupos, abrirProyecto)
                 Ruta.CHAT -> ChatIA(s.equipo, { ir(Ruta.CONECTORES) })
                 Ruta.COLABORAR -> ColaborarPantalla(s.colaborar, abrirProyecto) { ir(Ruta.STUDIO) }
                 Ruta.CONECTORES -> ConectoresPantalla(s.conectores)
                 Ruta.TERMUX -> TermuxPantalla(s.termux)
-                Ruta.ADMIN -> AdminPantalla(s.admin)
+                Ruta.ADMIN -> AdminPantalla(s.admin) { pagina = it }
                 else -> {}
             }
         }
