@@ -13,10 +13,6 @@ settings:
     CURRENT_PROJECT_VERSION: 9
     SWIFT_VERSION: "5.0"
     TARGETED_DEVICE_FAMILY: "1,2"
-    CODE_SIGN_STYLE: Manual
-    DEVELOPMENT_TEAM: ""
-    "CODE_SIGN_IDENTITY[sdk=macosx*]": "-"
-    "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"
     DEAD_CODE_STRIPPING: YES
 targets:
   IceGloo:

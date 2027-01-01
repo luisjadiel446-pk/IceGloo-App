@@ -147,7 +147,7 @@ struct TuboReal: Tubo {
         let otra = try nueva(await entrada("token?grant_type=password", ["email": .texto(correo), "password": .texto(clave)]))
         _ = try? await enviar("POST", Servidor.url + "/auth/v1/logout?scope=local", nil, "", otra.accessToken, [:])
     }
-    private static func base64Url(_ d: Data) -> String { d.base64EncodedString().replacingOccurrences(of: "=", with: "").replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_") }
+    private nonisolated static func base64Url(_ d: Data) -> String { d.base64EncodedString().replacingOccurrences(of: "=", with: "").replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_") }
     nonisolated static func reto(_ secreto: String) -> String {
         #if canImport(CryptoKit)
         return base64Url(Data(SHA256.hash(data: Data(secreto.utf8))))

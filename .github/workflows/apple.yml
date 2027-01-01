@@ -30,7 +30,7 @@ jobs:
       - name: App de Mac
         run: |
           cd apple; mkdir -p salida
-          xcodebuild -project IceGloo.xcodeproj -scheme IceGloo -configuration Release -destination "generic/platform=macOS" -derivedDataPath salida/dd ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO build > salida/log 2>&1 || { grep -E "error:|FAILED" salida/log | sort -u | head -80; exit 1; }
+          xcodebuild -project IceGloo.xcodeproj -scheme IceGloo -configuration Release -destination "generic/platform=macOS" -derivedDataPath salida/dd ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build > salida/log 2>&1 || { grep -E "error:|FAILED" salida/log | sort -u | head -80; exit 1; }
           grep -E "warning: " salida/log | grep "/apple/" | sort -u | head -40 || true
       - name: App de iPhone
         run: |
@@ -66,7 +66,7 @@ jobs:
             xcrun simctl boot "$id"; echo "donde=platform=iOS Simulator,id=$id" >> "$GITHUB_OUTPUT"
           else echo "donde=platform=macOS,arch=$(uname -m)" >> "$GITHUB_OUTPUT"; fi
           donde=$(grep '^donde=' "$GITHUB_OUTPUT" | cut -d= -f2-)
-          xcodebuild -project IceGloo.xcodeproj -scheme IceGloo -configuration Muestra -destination "$donde" -derivedDataPath salida/dd build-for-testing > salida/log 2>&1 || { grep -E "error:|FAILED" salida/log | sort -u | head -80; exit 1; }
+          xcodebuild -project IceGloo.xcodeproj -scheme IceGloo -configuration Muestra -destination "$donde" -derivedDataPath salida/dd CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual build-for-testing > salida/log 2>&1 || { grep -E "error:|FAILED" salida/log | sort -u | head -80; exit 1; }
       - name: Probar
         run: |
           cd apple; set -o pipefail

@@ -6,6 +6,7 @@ Las apps nativas de IceGloo. Comparten la cuenta y los datos. No hay versión we
 | --- | --- |
 | `android/` | App de Android: Kotlin y Jetpack Compose. |
 | `windows/` | App de Windows: C# y WinUI 3. |
+| `apple/` | App de iPhone, iPad y Mac: Swift y SwiftUI, un solo código. |
 | `docs/` | Diseño aprobado y planes de trabajo. |
 
 ## Android por dentro
@@ -51,6 +52,27 @@ dotnet run --project App                               # solo en Windows
 GitHub crea el instalador con cada cambio, lo instala, lo abre y lo desinstala, y recorre todas las pantallas. La versión se cambia en `App/IceGloo.csproj` e `instalador.iss`.
 
 La beta se instala como «IceGloo Beta», al lado de la 2.0.0. La sesión se guarda cifrada con la cuenta de Windows. El instalador no lleva firma de pago, así que Windows puede avisar de que no conoce al editor.
+
+## iPhone y Mac por dentro
+
+En `apple`:
+
+- `Nucleo/`: todo lo que no es pantalla, con las mismas reglas y los mismos nombres que en Windows.
+- `App/UI/Tema.swift`: **colores y letra. Para cambiar el aspecto, empieza aquí.**
+- `App/UI/`: piezas, paneles, editor de código y visor de páginas. El visor usa los archivos de `android/app/src/main/assets/visor`.
+- `App/Pantallas/`: las pantallas. La navegación está en `App/Raiz.swift`.
+- `Muestra/`: datos inventados para las pruebas y las capturas. No entran en la app.
+- `Pruebas/` corre en cualquier sistema; `PruebasApp/` y `PruebasPantalla/`, en un iPhone simulado y en un Mac.
+
+```sh
+cd apple
+swift test                          # la lógica: Mac o Linux
+xcodegen && open IceGloo.xcodeproj  # solo en un Mac, con Xcode
+```
+
+La versión se cambia en `project.yml`. GitHub compila las dos apps con cada cambio, abre la de Mac y recorre todas las pantallas.
+
+Ninguna lleva firma de Apple, que necesita una cuenta de desarrollador de pago. El `.dmg` se abre dando permiso una vez en Ajustes del Sistema. El `.ipa` no se instala directamente: hay que firmarlo con una cuenta de Apple.
 
 ## Extensiones
 
