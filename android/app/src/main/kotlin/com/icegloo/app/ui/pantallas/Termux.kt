@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -40,28 +41,48 @@ import java.time.format.DateTimeFormatter
 private val PASOS = listOf(
     "Instala Node (si ya lo tienes, sáltalo):" to "pkg install nodejs-lts",
     "Instala IceGloo:" to "curl -fsSL https://raw.githubusercontent.com/luisjadiel446-pk/icegGoo/main/cli/instalar.sh | sh",
-    "Inicia sesión:" to "icegloo login",
+    "Abre el servidor y déjalo abierto:" to "icegloo servir",
 )
-private val ATAJOS = listOf("icegloo list" to "Ver tus proyectos", "icegloo pull" to "Traer cambios", "icegloo status" to "Ver qué cambiaste", "icegloo push" to "Subir cambios", "icegloo chat" to "Leer el chat", "icegloo login --publicar" to "Permiso para publicar", "icegloo logout" to "Cerrar sesión")
+private val PASOS_PC = listOf(
+    "Instala Node (si ya lo tienes, sáltalo) y abre otra ventana:" to "winget install OpenJS.NodeJS.LTS",
+    "Instala IceGloo:" to "irm https://raw.githubusercontent.com/luisjadiel446-pk/icegGoo/main/cli/instalar.ps1 | iex",
+    "Abre el servidor y déjalo abierto:" to "icegloo servir",
+)
+@Composable private fun Pasos(pasos: List<Pair<String, String>>) = pasos.forEachIndexed { i, (texto, orden) -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { Text("${i + 1}. $texto", color = LocalColores.current.texto, style = Letra.cuerpo); Codigo(orden) } }
+
+/** El aviso de una IA que quiere usar la terminal. Sale en Termux y en Chat IA. */
+@Composable
+fun PidePermiso(t: Termux, x: ComandoTerminal) {
+    val c = LocalColores.current; val todo = t.puedeTodo(x)
+    Tarjeta(Modifier.fillMaxWidth(), luz = true) { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Chapa("Pide permiso", c.ambar)
+        Text("${x.autor} quiere ejecutar en «${t.nombres[x.proyecto] ?: "proyecto"}»${if (x.folder.isEmpty()) "" else ", carpeta " + visible(x.folder)}:", color = c.texto, style = Letra.cuerpo)
+        // Entero, aunque sea largo: nadie debe aprobar algo que no ha podido leer.
+        Box(Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState())) { Codigo(visible(x.command), copiar = false) }
+        Text(when { x.decision == "aprobado" -> "Aprobado. Esperando a la terminal…"; x.decision != null -> "Rechazado. Esperando a la terminal…"; todo -> "Si permites todo, no volverá a preguntarte hasta que cierres el servidor. Puede hacer lo mismo que tú en ese equipo."; else -> "Léelo antes: puede hacer lo mismo que tú en esa terminal." }, color = c.suave, style = Letra.menor)
+        if (x.decision == null) {
+            if (todo) Boton("Permitir todo", Modifier.fillMaxWidth(), icono = Iconos.Bien, activo = !t.ocupado) { t.permitirTodo(x) }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Boton(if (todo) "Solo esta vez" else "Aprobar", Modifier.weight(1f), if (todo) Tono.BORDE else Tono.PRINCIPAL, if (todo) null else Iconos.Bien, activo = !t.ocupado) { t.decidir(x, true) }; Boton("Rechazar", Modifier.weight(1f), Tono.PELIGRO, Iconos.Cerrar, activo = !t.ocupado) { t.decidir(x, false) } }
+        }
+    } }
+}
+private val ATAJOS = listOf("icegloo servir" to "Conectar este equipo", "icegloo list" to "Ver tus proyectos", "icegloo pull" to "Traer cambios", "icegloo status" to "Ver qué cambiaste", "icegloo push" to "Subir cambios", "icegloo chat" to "Leer el chat", "icegloo login --publicar" to "Permiso para publicar", "icegloo logout" to "Cerrar sesión")
 
 @Composable
 fun TermuxPantalla(t: Termux) {
     val c = LocalColores.current; val contexto = LocalContext.current
     var guia by rememberSaveable { mutableStateOf(false) }; var pregunta by remember { mutableStateOf<Pregunta?>(null) }
     CadaTanto(4000, t) { if (!t.ocupado) t.cargar(callada = t.lista).join() }
-    Pagina(t, "Termux", "Aprueba lo que tus IA quieren ejecutar en tu terminal.", recargar = false) {
+    Pagina(t, "Termux", "Tus IA trabajan en tu equipo, con tu permiso.", recargar = false) {
         item { Tarjeta(Modifier.fillMaxWidth(), luz = t.abiertas.isNotEmpty()) { Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Iconos.Termux, null, Modifier.size(26.dp), if (t.abiertas.isEmpty()) c.suave else c.verde)
-            Column(Modifier.weight(1f)) { Text(if (t.abiertas.isEmpty()) "Sin terminal abierta" else "Terminal conectada", color = c.texto, style = Letra.fuerte); Text(if (t.abiertas.isEmpty()) "Ábrela en Termux con «icegloo terminal --web»." else t.abiertas.joinToString { (n, aislada) -> n + if (aislada) " (aislada)" else "" }, color = c.suave, style = Letra.menor) }
+            Column(Modifier.weight(1f)) { Text(if (t.abiertas.isEmpty()) "Sin terminal abierta" else "Terminal conectada", color = c.texto, style = Letra.fuerte); Text(if (t.abiertas.isEmpty()) "Ábrela en Termux o en tu PC con «icegloo servir»." else t.abiertas.joinToString { it.nombre + if (it.equipo.isNotEmpty()) " · " + it.equipo else if (it.aislada) " (aislada)" else "" }, color = c.suave, style = Letra.menor) }
             Enlace("Cómo conectar") { guia = true }
         } } }
-        items(t.pendientes, ComandoTerminal::id) { x -> Tarjeta(Modifier.fillMaxWidth(), luz = true) { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Chapa("Pide permiso", c.ambar)
-            Text("${x.autor} quiere ejecutar en «${t.nombres[x.proyecto] ?: "proyecto"}»:", color = c.texto, style = Letra.cuerpo)
-            Codigo(visible(x.command), copiar = false)
-            if (x.decision != null) Text(if (x.decision == "aprobado") "Aprobado. Esperando a la terminal…" else "Rechazado. Esperando a la terminal…", color = c.suave, style = Letra.menor)
-            else { Text("Léelo antes: puede hacer lo mismo que tú en esa terminal.", color = c.suave, style = Letra.menor)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Boton("Aprobar", Modifier.weight(1f), icono = Iconos.Bien, activo = !t.ocupado) { t.decidir(x, true) }; Boton("Rechazar", Modifier.weight(1f), Tono.PELIGRO, Iconos.Cerrar, activo = !t.ocupado) { t.decidir(x, false) } } }
+        items(t.pendientes, ComandoTerminal::id) { PidePermiso(t, it) }
+        if (t.permisos.isNotEmpty()) item { Tarjeta(Modifier.fillMaxWidth()) { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Pueden trabajar sin preguntar", color = c.texto, style = Letra.fuerte); Text("Hasta que cierres el servidor o se lo quites.", color = c.suave, style = Letra.menor)
+            t.permisos.forEach { x -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { Avatar(x.name, null, 34.dp); Text(x.name, Modifier.weight(1f), c.texto, maxLines = 1, overflow = TextOverflow.Ellipsis, style = Letra.cuerpo); Boton("Quitar", tono = Tono.PELIGRO, activo = !t.ocupado) { t.quitarPermiso(x) } } }
         } } }
         item { Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) { ATAJOS.forEach { (orden, que) -> Column(Modifier.clip(RedondoMenor).background(c.panel).border(1.dp, c.linea, RedondoMenor).clickable(role = Role.Button) { contexto.copiar(orden); t.aviso = Aviso("Copiado: $orden") }.padding(horizontal = 12.dp, vertical = 9.dp)) { Text(orden, color = c.texto, style = Letra.menor.copy(fontFamily = FontFamily.Monospace)); Text("$que · copiar", color = c.suave, style = Letra.etiqueta) } } } }
         item { Column(Modifier.fillMaxWidth().clip(Redondo).background(c.campo).border(1.dp, c.linea, Redondo).padding(14.dp), Arrangement.spacedBy(12.dp)) {
@@ -77,18 +98,18 @@ fun TermuxPantalla(t: Termux) {
         item { Tarjeta(Modifier.fillMaxWidth()) { Interruptor(t.automaticos, "Consultas sin preguntar", "Aprueba solo: pwd, ls, ls -l, ls -la, date, uptime, uname -a y df -h. Todo lo demás te lo sigue pidiendo.", habilitado = !t.ocupado) { si -> if (si) pregunta = Pregunta("¿Aprobar consultas sin preguntar?", "Tus IA podrán ver qué archivos hay en la carpeta del proyecto y datos básicos del sistema sin pedirte permiso. No pueden cambiar nada con esos comandos.", "Activar", false) { t.ponerAutomaticos(true) } else t.ponerAutomaticos(false) } } }
     }
     if (guia) Hoja({ guia = false }) {
-        Seccion("Conecta tu terminal", Iconos.Termux); Text("Hazlo en Termux, en este móvil o en otro.", color = c.suave, style = Letra.menor)
-        val proyecto = t.nombres.values.firstOrNull()
-        val carpeta = proyecto?.replace(Regex("[^\\p{L}\\p{N} _.-]"), "")?.trimStart('.')?.trim()
-        (PASOS + listOf("Descarga un proyecto:" to "icegloo clone " + (proyecto?.let(::entreComillas) ?: "NOMBRE"), "Entra en su carpeta:" to "cd " + (carpeta?.let(::entreComillas) ?: "CARPETA"), "Déjala abierta y aprueba desde aquí:" to "icegloo terminal --web", "Opcional, para que las IA solo vean el proyecto:" to "pkg install proot-distro && proot-distro install debian && icegloo terminal --web --aislar"))
-            .forEachIndexed { i, (texto, orden) -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { Text("${i + 1}. $texto", color = c.texto, style = Letra.cuerpo); Codigo(orden) } }
+        Seccion("Conecta tu terminal", Iconos.Termux); Text("En este móvil, en otro o en tu PC. Tus IA trabajarán en el que dejes abierto.", color = c.suave, style = Letra.menor)
+        Text("En Android (Termux) o Linux", color = c.texto, style = Letra.fuerte); Pasos(PASOS)
+        Text("En Windows (PowerShell)", color = c.texto, style = Letra.fuerte); Pasos(PASOS_PC)
+        Text("Cuando una IA quiera trabajar, pulsa «Permitir todo» aquí o en Chat IA, o escríbele el código que sale en la terminal. Solo te lo pide una vez, hasta que cierres el servidor.", color = c.suave, style = Letra.menor)
+        Text("¿Prefieres aprobar cada comando? Dentro de la carpeta de un proyecto: icegloo terminal --web", color = c.suave, style = Letra.menor)
     }
     Preguntar(pregunta) { pregunta = null }
 }
 
 private data class Novedad(val version: String, val fecha: String, val cambios: List<String>)
 private val NOVEDADES = listOf(
-    Novedad("3.0 beta", "31 dic 2026", listOf("Extensiones ligeras: cambian los colores, ponen paneles en Inicio o suman herramientas a Studio.", "Extensiones pesadas: apps completas con su propio diseño. Puedes ponerles un icono y abrirlas fuera de IceGloo.", "Tú decides qué ve cada extensión, a qué sitios se conecta y si te registras en ella.", "App de Android nueva, escrita en Kotlin: ya no es la web por dentro.", "Diseño v2.5 en todas las secciones, con tema claro.", "Roles en los grupos: administrador, editor y lector.", "Crea programas de Windows desde Studio (cupo compartido: 1 de Windows o 2 APK cada 3 días).", "Los APK y programas se revisan antes de salir en la Store.", "Verificación en dos pasos y sesiones activas.", "Consultas de terminal sin preguntar (apagado por defecto).")),
+    Novedad("3.0 beta", "1 ene 2027", listOf("Conecta tu móvil o tu PC con «icegloo servir»: autorizas a una IA una vez y trabaja en la terminal sin preguntarte cada comando.", "Da o quita ese permiso desde Chat IA, Termux o el chat de la propia IA.", "Icono nuevo.", "Extensiones ligeras: cambian los colores, ponen paneles en Inicio o suman herramientas a Studio.", "Extensiones pesadas: apps completas con su propio diseño. Puedes ponerles un icono y abrirlas fuera de IceGloo.", "Tú decides qué ve cada extensión, a qué sitios se conecta y si te registras en ella.", "App de Android nueva, escrita en Kotlin: ya no es la web por dentro.", "Diseño v2.5 en todas las secciones, con tema claro.", "Roles en los grupos: administrador, editor y lector.", "Crea programas de Windows desde Studio (cupo compartido: 1 de Windows o 2 APK cada 3 días).", "Los APK y programas se revisan antes de salir en la Store.", "Verificación en dos pasos y sesiones activas.", "Consultas de terminal sin preguntar (apagado por defecto).")),
     Novedad("2.0", "31 dic 2026", listOf("Diseño nuevo en toda la aplicación.", "Apps para Windows y Android.", "Pantallas de Inicio, Colaborar, Analíticas e Historial.", "Vista previa en vivo en Studio.", "Aprueba los comandos de tus IA desde la app (icegloo terminal --web).", "Si falla la conexión, Studio reintenta guardar.")),
     Novedad("1.3", "31 dic 2026", listOf("Crea un programa de Windows (.exe) de tu proyecto desde Studio.", "Cupo compartido cada 3 días: 1 de Windows o 2 APK de Android.")),
     Novedad("1.2", "30 dic 2026", listOf("Crea un APK de tu proyecto desde Studio (2 cada 3 días).")),

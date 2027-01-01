@@ -78,13 +78,14 @@ public static partial class Pantallas
     }
 
     static readonly (string, string)[] Estados = [("pendiente", "Pendiente"), ("en_proceso", "En proceso"), ("terminada", "Terminada")];
-    public static FrameworkElement ChatIA(EquipoIA e, int parte = 0)
+    public static FrameworkElement ChatIA(EquipoIA e, Termux t, int parte = 0)
     {
-        var cual = new Dato<int>(parte); _ = e.Cargar(e.Lista);
+        var cual = new Dato<int>(parte); _ = e.Cargar(e.Lista); _ = t.Cargar(t.Lista);
         var arriba = Columna(10,
             new Zona([e, cual], () => Fila(10, Elegir("Proyecto en el que trabajan tus IA", [.. e.Proyectos.Select(p => (p.Id, p.Name))], e.Proyecto, id => { if (id != e.Proyecto) _ = e.Elegir(id); }).Estira(), e.Mensajes.Length > 0 && cual.V == 0 ? MenuPuntos("Opciones del chat", [new("Vaciar chat", () => Capas.Preguntar("¿Vaciar el chat?", "Se borran todos los mensajes de este proyecto, también para tus IA.", "Vaciar", () => _ = e.Vaciar()), true)])?.Con(b => b.VerticalAlignment = VerticalAlignment.Bottom) : null)),
             new Zona(cual, () => Selector(["Chat", "Tareas", "Memoria", "Equipo"], cual.V, i => { e.Aviso = null; cual.V = i; })), new Zona(e, () => AvisoLinea(e.Aviso))).Con(c => { c.MaxWidth = 900; c.Margin = new(32, 18, 32, 4); });
         var chat = EnFilas((Conversacion(e, () => !e.Lista ? null : e.Mensajes.Select(m => (UIElement)Burbuja(m.AuthorName, Logica.Hora(m.CreatedAt), m.Content, m.AuthorClient == null && m.AuthorName == "Tú", color: C.Morado)).ToList(), "Aún no hay mensajes", () => e.Agentes.Length == 0 ? "Conecta una IA en Conectores para que te responda." : "Escribe @ y su nombre para llamar a una IA."), true),
+            (new Zona([t, e], () => t.Pendientes.FirstOrDefault(x => x.ProjectId == e.Proyecto) is { } x ? Columna(8, AvisoLinea(t.Aviso), PidePermiso(t, x)).Con(v => { v.MaxWidth = 900; v.Margin = new(32, 4, 32, 8); }) : null), false),
             (Escribir("Mensaje a tu equipo", 4000, e, e.Escribir, () => e.Proyecto != null, campo => new Zona(e, () => MenuPuntos("Mencionar", new[] { "todos" }.Concat(e.Agentes.Select(a => a.Alias)).Select(n => new Opcion("@" + n, () => campo.Meter($"@{n} "))), Iconos.Arroba, 44))).Vista.Con(v => { v.MaxWidth = 932; }), false));
         var tareas = EnPagina(Columna(14, Boton("Nueva tarea", () => Capas.Pedir("Nueva tarea", "Qué hay que hacer", "Añadir", x => { _ = e.NuevaTarea(x); return null; }, lineas: 2, maximo: 200), icono: Iconos.Nuevo).AlInicio(), new Zona(e, () => e.Lista && e.Tareas.Length == 0 ? Vacio(Iconos.Tareas, "No hay tareas", "Tú o la IA coordinadora podéis repartir el trabajo aquí.") : Columna(12, e.Tareas.Select(x => Tarjeta(Columna(10,
             Fila(8, Texto(x.Title, Letra.Fuerte, x.Status == "terminada" ? C.Suave : C.Texto).Estira(), BotonIcono(Iconos.Borrar, "Borrar tarea", () => Capas.Preguntar("¿Borrar la tarea?", x.Title, "Borrar", () => _ = e.Borrar(x)), tamano: 34, color: C.Suave)),
@@ -96,7 +97,7 @@ public static partial class Pantallas
             e.Proyecto == null || a.Coordina && a.Proveedor != null ? null : Fila(10, a.Coordina ? null : Boton("Hacer coordinadora", () => _ = e.GuardarAgente(a with { Coordina = true }), Tono.Borde, activo: !e.Ocupado), a.Proveedor != null ? null : Boton("Copiar instrucción", () => { Equipo.Copiar($"Usa IceGloo. Eres «{a.Alias}» en mi equipo. Revisa team_status y el chat, haz tu parte y marca tus tareas. Después llama a wait_for_messages en bucle y responde a lo nuevo hasta que te diga \"para\"."); e.Aviso = new($"Copiada. Pégala en {a.Alias}."); }, Tono.Borde, Iconos.Copiar)).AlInicio())))])), 900);
         var elige = EnPagina(Vacio(Iconos.Robot, "Elige un proyecto", "Tus IA solo ven el proyecto que elijas arriba."), 900);
         var falta = new Dato<bool>(e.Lista && e.Proyecto == null); void Mirar() => falta.V = e.Lista && e.Proyecto == null;
-        var g = EnFilas((arriba, false), (new Zona([cual, falta], () => falta.V && cual.V != 3 ? elige : cual.V switch { 0 => chat, 1 => tareas, 2 => memoria, _ => equipo }), true)).CadaTanto(4000, () => e.Ocupado || Capas.Hay ? Task.CompletedTask : e.Cargar(e.Lista));
+        var g = EnFilas((arriba, false), (new Zona([cual, falta], () => falta.V && cual.V != 3 ? elige : cual.V switch { 0 => chat, 1 => tareas, 2 => memoria, _ => equipo }), true)).CadaTanto(4000, () => e.Ocupado || Capas.Hay ? Task.CompletedTask : Task.WhenAll(e.Cargar(e.Lista), t.Ocupado ? Task.CompletedTask : t.Cargar(t.Lista)));
         g.Loaded += (_, _) => { e.Cambio += Mirar; Mirar(); }; g.Unloaded += (_, _) => e.Cambio -= Mirar; return g;
     }
     /// <summary>Mientras se edita, lo que llegue del servidor no pisa lo escrito.</summary>

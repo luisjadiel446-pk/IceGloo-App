@@ -118,7 +118,10 @@ public class FuenteFalsa : IFuente
     public Task PonerDesarrollador(string usuario, bool si) => Hecho($"dev {usuario} {si}");
     public Task RetirarExtension(string id) => Hecho("retirar extensión " + id);
 
-    public Task<SesionTerminal[]> Terminales() => Da<SesionTerminal[]>([new("p1", false, DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture))]);
+    public Task<SesionTerminal[]> Terminales() => Da<SesionTerminal[]>([new("p1", false, DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture), "s1", "Windows · PowerShell · PC-DE-ANA · C:\\Users\\ana")]);
+    public Task<PermisoTerminal[]> PermisosTerminal() => Da<PermisoTerminal[]>([new("c2", "Gemini", "s1")]);
+    public Task<bool> PermitirTodo(long id) { Hechos.Add($"permitir {id}"); return Da(true); }
+    public Task<bool> QuitarPermiso(string ia) { Hechos.Add("quitar permiso " + ia); return Da(true); }
     public virtual Task<ComandoTerminal[]> Comandos() => Da<ComandoTerminal[]>([new(1, "p1", "Claude", "npm test", "pendiente", null, null, null, Hace(5)), new(0, "p1", "Claude", "ls -la", "terminado", "aprobado", "index.html\nstyles.css\n", 0, Hace(400))]);
     public Task<bool> Decidir(long id, bool si) { Hechos.Add($"decidir {id} {si}"); return Da(true); }
     public Task<bool> Automaticos() => Da(false);

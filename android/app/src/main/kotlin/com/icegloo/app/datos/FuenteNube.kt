@@ -233,8 +233,11 @@ class FuenteNube(private val sb: SupabaseClient) : Fuente {
     override suspend fun borrarConexion(id: String) { pedir(MCP) { put("action", "delete"); put("id", id) } }
 
     // ---- Termux ----
-    override suspend fun terminales() = sb.from("terminal_sessions").select(Columns.raw("project_id, isolated, seen_at")).decodeList<SesionTerminal>()
-    override suspend fun comandos() = sb.from("terminal_commands").select(Columns.raw("id, project_id, author_name, command, status, decision, output, exit_code, created_at")) { order("id", Order.DESCENDING); limit(20) }.decodeList<ComandoTerminal>()
+    override suspend fun terminales() = sb.from("terminal_sessions").select(Columns.raw("project_id, isolated, seen_at, session, info")).decodeList<SesionTerminal>()
+    override suspend fun comandos() = sb.from("terminal_commands").select(Columns.raw("id, project_id, author_name, command, status, decision, output, exit_code, created_at, folder")) { order("id", Order.DESCENDING); limit(20) }.decodeList<ComandoTerminal>()
+    override suspend fun permisosTerminal() = sb.from("terminal_grants").select(Columns.raw("client_id, name, session")) { order("created_at", Order.ASCENDING) }.decodeList<PermisoTerminal>()
+    override suspend fun permitirTodo(id: Long) = sb.postgrest.rpc("terminal_allow", buildJsonObject { put("p_id", id) }).decodeAs<Boolean>()
+    override suspend fun quitarPermiso(ia: String) = sb.postgrest.rpc("terminal_revoke", buildJsonObject { put("p_client", ia) }).decodeAs<Boolean>()
     override suspend fun decidir(id: Long, si: Boolean) = sb.postgrest.rpc("terminal_decide", buildJsonObject { put("p_id", id); put("p_ok", si) }).decodeAs<Boolean>()
     override suspend fun automaticos() = sb.from("terminal_settings").select(Columns.raw("auto")).decodeSingleOrNull<Auto>()?.auto == true
     override suspend fun ponerAutomaticos(si: Boolean) {

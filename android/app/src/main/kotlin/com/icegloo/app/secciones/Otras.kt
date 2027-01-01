@@ -175,8 +175,11 @@ class Conectores(f: Fuente, ambito: CoroutineScope) : Seccion(f, ambito) {
     fun borrar(c: ConexionMcp) = hacer("Conexión eliminada.") { f.borrarConexion(c.id); leer() }
 }
 
+data class TerminalAbierta(val proyecto: String, val nombre: String, val aislada: Boolean, val servidor: Boolean, val equipo: String)
 class Termux(f: Fuente, ambito: CoroutineScope) : Seccion(f, ambito) {
-    var abiertas by mutableStateOf<List<Pair<String, Boolean>>>(emptyList()); private set
+    var abiertas by mutableStateOf<List<TerminalAbierta>>(emptyList()); private set
+    /** Las IA que pueden trabajar sin preguntar mientras siga abierto ese servidor. */
+    var permisos by mutableStateOf<List<PermisoTerminal>>(emptyList()); private set
     var pendientes by mutableStateOf<List<ComandoTerminal>>(emptyList()); private set
     var hechos by mutableStateOf<List<ComandoTerminal>>(emptyList()); private set
     var nombres by mutableStateOf<Map<String, String>>(emptyMap()); private set
@@ -184,12 +187,18 @@ class Termux(f: Fuente, ambito: CoroutineScope) : Seccion(f, ambito) {
     override suspend fun leer() = coroutineScope {
         val s = async { f.terminales() }; val a = async { f.automaticos() }
         val p = async { f.proyectos().associate { it.id to it.name } }
+        val q = async { f.permisosTerminal() }
         val c = f.comandos(); val ahora = Instant.now()
         nombres = p.await()
-        abiertas = s.await().filter { momento(it.vista) > ahora.minusSeconds(30) }.map { (nombres[it.proyecto] ?: "proyecto") to it.isolated }
+        val vivas = s.await().filter { momento(it.vista) > ahora.minusSeconds(30) }
+        abiertas = vivas.map { TerminalAbierta(it.proyecto, nombres[it.proyecto] ?: "proyecto", it.isolated, it.session != null, it.info) }
+        permisos = q.await().filter { x -> vivas.any { it.session == x.session } }
         pendientes = c.filter { it.status == "pendiente" && momento(it.creado) > ahora.minusSeconds(600) }.reversed()
         hechos = (c - pendientes.toSet()).reversed(); automaticos = a.await()
     }
+    fun puedeTodo(c: ComandoTerminal) = abiertas.any { it.servidor && it.proyecto == c.proyecto }
+    fun permitirTodo(c: ComandoTerminal) = hacer { val bien = f.permitirTodo(c.id); leer(); if (!bien) throw Explicado("Ya no se puede: la terminal se cerró o ese comando caducó.") }
+    fun quitarPermiso(x: PermisoTerminal) = hacer("${x.name} tendrá que volver a pedirte permiso.") { f.quitarPermiso(x.ia); leer() }
     fun decidir(c: ComandoTerminal, si: Boolean) = hacer { val bien = f.decidir(c.id, si); leer(); if (!bien) throw Explicado("Ese comando ya no espera respuesta.") }
     fun ponerAutomaticos(si: Boolean) = hacer { f.ponerAutomaticos(si); automaticos = si }
 }

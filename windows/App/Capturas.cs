@@ -29,6 +29,7 @@ static class Capturas
     {
         var servidor = new ServidorFalso { Admin = true }; var falsa = new FuenteFalsa(); var caja = new RecuerdoFalso(); var cx = new Conexion(caja, Equipo.Agente, servidor); var m = new Modelo(new Nube(cx, falsa), caja);
         Ventana.Abrir(m, caja, new(1280, 820)); await m.Empezar(); await Foto("01-portada");
+        Ventana.W.AppWindow.Resize(new(1900, 1000)); await Foto("01-portada-grande", 700); var portada = (FrameworkElement)((Grid)Buscar<ScrollViewer>().First().Content).Children[0]; Bien(Math.Abs(portada.TransformToVisual(Ventana.Raiz).TransformPoint(new(portada.ActualWidth / 2, 0)).X - Ventana.Raiz.ActualSize.X / 2) < 3, "la portada queda centrada en grande"); Ventana.W.AppWindow.Resize(new(1280, 820)); await Pausa(300);
         foreach (var (modo, nombre) in new[] { (Modo.Entrar, "02-entrar"), (Modo.Registro, "03-registro") }) { Modo = modo; m.Apariencia = Apariencia.Claro; await Pausa(120); m.Apariencia = Apariencia.Oscuro; await Foto(nombre); }
         servidor.DosPasos = true; await m.Entrar("ana@correo.com", "x", true); await Foto("04-codigo"); await m.ComprobarCodigo("123456"); servidor.DosPasos = false; await Hasta(() => m.Resumen != null); Bien(m.Fase == Fase.Dentro, "entra con dos pasos"); await Foto("05-inicio", 1200);
 

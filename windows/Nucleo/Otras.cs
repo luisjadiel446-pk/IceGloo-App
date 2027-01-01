@@ -181,27 +181,35 @@ public class Conectores(IFuente f, CancellationToken vida) : Seccion(f, vida)
     public Task Borrar(ConexionMcp c) => Hacer(async () => { await F.BorrarConexion(c.Id); await Releer(); }, "Conexión eliminada.");
 }
 
+public record TerminalAbierta(string Proyecto, string Nombre, bool Aislada, bool Servidor, string Equipo);
 public class Termux(IFuente f, CancellationToken vida) : Seccion(f, vida)
 {
-    (string Nombre, bool Aislada)[] abiertas = []; ComandoTerminal[] pendientes = [], hechos = []; Dictionary<string, string> nombres = []; bool automaticos;
-    public (string Nombre, bool Aislada)[] Abiertas { get => abiertas; private set => Pon(ref abiertas, value); }
+    TerminalAbierta[] abiertas = []; PermisoTerminal[] permisos = []; ComandoTerminal[] pendientes = [], hechos = []; Dictionary<string, string> nombres = []; bool automaticos;
+    public TerminalAbierta[] Abiertas { get => abiertas; private set => Pon(ref abiertas, value); }
+    /// <summary>Las IA que pueden trabajar sin preguntar mientras siga abierto ese servidor.</summary>
+    public PermisoTerminal[] Permisos { get => permisos; private set => Pon(ref permisos, value); }
+    public bool PuedeTodo(ComandoTerminal c) => Abiertas.Any(a => a.Servidor && a.Proyecto == c.ProjectId);
     public ComandoTerminal[] Pendientes { get => pendientes; private set => Pon(ref pendientes, value); }
     public ComandoTerminal[] Hechos { get => hechos; private set => Pon(ref hechos, value); }
     public Dictionary<string, string> Nombres { get => nombres; private set => Pon(ref nombres, value); }
     public bool Automaticos { get => automaticos; private set => Pon(ref automaticos, value); }
     protected override async Task<Action> Leer()
     {
-        var s = F.Terminales(); var a = F.Automaticos(); var p = F.Proyectos(); var c = F.Comandos(); await Task.WhenAll(s, a, p, c);
+        var s = F.Terminales(); var a = F.Automaticos(); var p = F.Proyectos(); var c = F.Comandos(); var q = F.PermisosTerminal(); await Task.WhenAll(s, a, p, c, q);
         var ahora = DateTimeOffset.UtcNow;
         return () =>
         {
             Nombres = p.Result.ToDictionary(x => x.Id, x => x.Name);
-            Abiertas = [.. s.Result.Where(x => Logica.Momento(x.SeenAt) > ahora.AddSeconds(-30)).Select(x => (Nombres.GetValueOrDefault(x.ProjectId, "proyecto"), x.Isolated))];
+            var vivas = s.Result.Where(x => Logica.Momento(x.SeenAt) > ahora.AddSeconds(-30)).ToArray();
+            Abiertas = [.. vivas.Select(x => new TerminalAbierta(x.ProjectId, Nombres.GetValueOrDefault(x.ProjectId, "proyecto"), x.Isolated, x.Session != null, x.Info))];
+            Permisos = [.. q.Result.Where(x => vivas.Any(v => v.Session == x.Session))];
             bool Espera(ComandoTerminal x) => x.Status == "pendiente" && Logica.Momento(x.CreatedAt) > ahora.AddMinutes(-10);
             Pendientes = [.. c.Result.Where(Espera).Reverse()]; Hechos = [.. c.Result.Where(x => !Espera(x)).Reverse()]; Automaticos = a.Result;
         };
     }
     public Task Decidir(ComandoTerminal c, bool si) => Hacer(async () => { var bien = await F.Decidir(c.Id, si); await Releer(); if (!bien) throw new Explicado("Ese comando ya no espera respuesta."); });
+    public Task PermitirTodo(ComandoTerminal c) => Hacer(async () => { var bien = await F.PermitirTodo(c.Id); await Releer(); if (!bien) throw new Explicado("Ya no se puede: la terminal se cerró o ese comando caducó."); });
+    public Task QuitarPermiso(PermisoTerminal x) => Hacer(async () => { await F.QuitarPermiso(x.ClientId); await Releer(); }, $"{x.Name} tendrá que volver a pedirte permiso.");
     public Task PonerAutomaticos(bool si) => Hacer(async () => { await F.PonerAutomaticos(si); Automaticos = si; });
 }
 

@@ -112,7 +112,7 @@ private fun Dentro(modelo: Modelo) {
                 Ruta.EXTENSIONES -> ExtensionesPantalla(s.extensiones, admin, crea, abrirProyecto, abrirExtension) { ir(Ruta.STORE) }
                 Ruta.BIBLIOTECA -> BibliotecaPantalla(s.biblioteca, { pagina = it }, abrirProyecto, { ir(Ruta.STORE) })
                 Ruta.GRUPOS -> GruposPantalla(s.grupos, abrirProyecto)
-                Ruta.CHAT -> ChatIA(s.equipo, { ir(Ruta.CONECTORES) })
+                Ruta.CHAT -> ChatIA(s.equipo, s.termux, { ir(Ruta.CONECTORES) })
                 Ruta.COLABORAR -> ColaborarPantalla(s.colaborar, abrirProyecto) { ir(Ruta.STUDIO) }
                 Ruta.CONECTORES -> ConectoresPantalla(s.conectores)
                 Ruta.TERMUX -> TermuxPantalla(s.termux)

@@ -7,7 +7,16 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Density
@@ -69,7 +78,7 @@ class PantallasTest {
     @Composable private fun marco(ruta: Ruta, parte: Int = 0) = Armazon(ruta, cuenta, true, {}, {}, {}, {}) {
         when (it) { Ruta.INICIO -> Inicio(cuenta, resumen, false, null, {}, {}, {}); Ruta.PLANES -> Planes(); Ruta.MAS -> Mas(cuenta.copy(admin = true), EXTENSIONES.take(1), {}, {}); Ruta.AJUSTES -> Ajustes(cuenta, Apariencia.OSCURO, nada); 
             Ruta.STUDIO -> Studio(s.taller, s.extensiones, true, true, {}, {}); Ruta.STORE -> Store(s.tienda, s.extensiones, false, {}) {}; Ruta.EXTENSIONES -> ExtensionesPantalla(s.extensiones, false, true, {}, {}) {}; Ruta.BIBLIOTECA -> BibliotecaPantalla(s.biblioteca, {}, {}, {}, parte); Ruta.GRUPOS -> GruposPantalla(s.grupos, {}, parte)
-            Ruta.CHAT -> ChatIA(s.equipo, {}, parte); Ruta.COLABORAR -> ColaborarPantalla(s.colaborar, {}) {}; Ruta.CONECTORES -> ConectoresPantalla(s.conectores); Ruta.TERMUX -> TermuxPantalla(s.termux); Ruta.NOVEDADES -> NovedadesPantalla(); Ruta.ADMIN -> AdminPantalla(s.admin, {}) }
+            Ruta.CHAT -> ChatIA(s.equipo, s.termux, {}, parte); Ruta.COLABORAR -> ColaborarPantalla(s.colaborar, {}) {}; Ruta.CONECTORES -> ConectoresPantalla(s.conectores); Ruta.TERMUX -> TermuxPantalla(s.termux); Ruta.NOVEDADES -> NovedadesPantalla(); Ruta.ADMIN -> AdminPantalla(s.admin, {}) }
     }
 
     @Test fun portada() = foto("1-portada") { Acceso(acceso, null, true) }
@@ -124,6 +133,18 @@ class PantallasTest {
         regla.onNodeWithText("Rechazar").performClick()
         regla.waitForIdle()
         assertEquals(listOf("decidir 1 false"), f.hechos)
+    }
+
+    @Test fun `permitir todo desde Chat IA`() {
+        val f = FuenteFalsa(); val vida = CoroutineScope(Dispatchers.Unconfined); val t = Termux(f, vida)
+        regla.setContent { TemaIceGloo(true) { ChatIA(EquipoIA(f, vida), t, {}) } }
+        regla.onNodeWithText("Permitir todo").performClick(); regla.waitForIdle()
+        t.quitarPermiso(t.permisos.single())
+        assertEquals(listOf("permitir 1", "quitar permiso c2"), f.hechos)
+    }
+    @Test fun icono() {
+        regla.setContent { Row { listOf(Color.White, Color(0xFF0B0D10)).forEach { fondo -> Box(Modifier.size(108.dp).clip(CircleShape).background(fondo)) { Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.fillMaxSize().scale(1.5f)) } } } }
+        regla.onRoot().captureRoboImage("build/pantallas/icono.png")
     }
 
     @Test fun `el pago mensual cambia los precios`() {

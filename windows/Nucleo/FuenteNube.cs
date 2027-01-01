@@ -196,9 +196,12 @@ public class FuenteNube(Conexion sb) : IFuente
     public Task BorrarConexion(string id) => Llamar(Servidor.Mcp, new { action = "delete", id });
 
     // ---- Terminal ----
-    public Task<SesionTerminal[]> Terminales() => sb.Filas<SesionTerminal>("terminal_sessions", "select=project_id,isolated,seen_at");
-    public Task<ComandoTerminal[]> Comandos() => sb.Filas<ComandoTerminal>("terminal_commands", "select=id,project_id,author_name,command,status,decision,output,exit_code,created_at&order=id.desc&limit=20");
+    public Task<SesionTerminal[]> Terminales() => sb.Filas<SesionTerminal>("terminal_sessions", "select=project_id,isolated,seen_at,session,info");
+    public Task<ComandoTerminal[]> Comandos() => sb.Filas<ComandoTerminal>("terminal_commands", "select=id,project_id,author_name,command,status,decision,output,exit_code,created_at,folder&order=id.desc&limit=20");
     public Task<bool> Decidir(long id, bool si) => sb.Rpc<bool>("terminal_decide", new { p_id = id, p_ok = si });
+    public Task<PermisoTerminal[]> PermisosTerminal() => sb.Filas<PermisoTerminal>("terminal_grants", "select=client_id,name,session&order=created_at");
+    public Task<bool> PermitirTodo(long id) => sb.Rpc<bool>("terminal_allow", new { p_id = id });
+    public Task<bool> QuitarPermiso(string ia) => sb.Rpc<bool>("terminal_revoke", new { p_client = ia });
     public async Task<bool> Automaticos() => (await sb.Filas<Auto_>("terminal_settings", "select=auto")).FirstOrDefault()?.Auto == true;
     public async Task PonerAutomaticos(bool si) { if ((await sb.Cambiar<Auto_>("terminal_settings", $"user_id=eq.{Yo}", new { auto = si }, "auto")).Length == 0) await sb.Insertar("terminal_settings", new { auto = si }); }
 

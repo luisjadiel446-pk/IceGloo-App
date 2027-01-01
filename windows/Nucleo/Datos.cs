@@ -33,8 +33,10 @@ public record AppConectada(string Id, string? ClientName, bool CanWrite, bool Ca
 public record Herramienta(string Name, string Description = "");
 public record PruebaMcp(string ServerName = "", string ServerVersion = "", Herramienta[]? Tools = null);
 public record ConexionMcp(string Id, string Name, string Url, Herramienta[]? Tools, string TestedAt);
-public record SesionTerminal(string ProjectId, bool Isolated, string SeenAt);
-public record ComandoTerminal(long Id, string ProjectId, string AuthorName, string Command, string Status, string? Decision, string? Output, int? ExitCode, string CreatedAt);
+/// <summary>Session: la da «icegloo servir». Sin ella es la terminal que pregunta por cada comando.</summary>
+public record SesionTerminal(string ProjectId, bool Isolated, string SeenAt, string? Session = null, string Info = "");
+public record PermisoTerminal(string ClientId, string Name, string Session);
+public record ComandoTerminal(long Id, string ProjectId, string AuthorName, string Command, string Status, string? Decision, string? Output, int? ExitCode, string CreatedAt, string Folder = "");
 public record Totales(long Users, long Suspended, long Items, long Hidden, long Pending);
 public record ArticuloAdmin(string Id, string Title, string Description, string Category, string Version, Archivo[]? Files, bool Hidden, string Review, string? Owner, string CreatedAt);
 public record CuentaAdmin(string Id, string Email, string? Username, bool Suspended, string? LastSignInAt);
@@ -162,6 +164,9 @@ public interface IFuente
     Task<SesionTerminal[]> Terminales();
     Task<ComandoTerminal[]> Comandos();
     Task<bool> Decidir(long id, bool si);
+    Task<PermisoTerminal[]> PermisosTerminal();
+    Task<bool> PermitirTodo(long id);
+    Task<bool> QuitarPermiso(string ia);
     Task<bool> Automaticos();
     Task PonerAutomaticos(bool si);
 

@@ -80,7 +80,10 @@ open class FuenteFalsa : Fuente by nada() {
     override suspend fun revisarEnvio(id: String, bien: Boolean, nota: String) { hechos += "revisar $id $bien $nota" }
     override suspend fun desarrolladores() = listOf(Desarrollador("leo_dev", hace(400000)))
     override suspend fun ponerDesarrollador(usuario: String, si: Boolean) { hechos += "dev $usuario $si" }
-    override suspend fun terminales() = listOf(SesionTerminal("p1", false, Instant.now().toString()))
+    override suspend fun terminales() = listOf(SesionTerminal("p1", false, Instant.now().toString(), "s1", "Android (Termux) · bash · localhost"))
+    override suspend fun permisosTerminal() = listOf(PermisoTerminal("c2", "Gemini", "s1"))
+    override suspend fun permitirTodo(id: Long): Boolean { hechos += "permitir $id"; return true }
+    override suspend fun quitarPermiso(ia: String): Boolean { hechos += "quitar permiso $ia"; return true }
     override suspend fun comandos() = listOf(ComandoTerminal(1, "p1", "Claude", "npm test", "pendiente", creado = hace(5)), ComandoTerminal(0, "p1", "Claude", "ls -la", "terminado", "aprobado", "index.html\nstyles.css\n", 0, hace(400)))
     override suspend fun decidir(id: Long, si: Boolean): Boolean { hechos += "decidir $id $si"; return true }
     override suspend fun automaticos() = false

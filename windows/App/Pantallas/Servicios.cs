@@ -60,14 +60,28 @@ public static partial class Pantallas
         });
     }
 
-    static readonly (string Orden, string Que)[] Atajos = [("icegloo list", "Ver tus proyectos"), ("icegloo pull", "Traer cambios"), ("icegloo status", "Ver qué cambiaste"), ("icegloo push", "Subir cambios"), ("icegloo chat", "Leer el chat"), ("icegloo login --publicar", "Permiso para publicar"), ("icegloo logout", "Cerrar sesión")];
+    /// <summary>El aviso de una IA que quiere usar la terminal. Sale en Termux y en Chat IA.</summary>
+    static FrameworkElement PidePermiso(Termux t, ComandoTerminal x)
+    {
+        var todo = t.PuedeTodo(x);
+        // Entero, aunque sea largo: nadie debe aprobar algo que no ha podido leer.
+        var orden = Codigo(Logica.Visible(x.Command), false); orden = new ScrollViewer { Content = orden, MaxHeight = 180, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        return Tarjeta(Columna(10, Chapa("Pide permiso", C.Ambar), Texto($"{x.AuthorName} quiere ejecutar en «{t.Nombres.GetValueOrDefault(x.ProjectId, "proyecto")}»{(x.Folder == "" ? "" : ", carpeta " + Logica.Visible(x.Folder))}:"), orden,
+            Texto(x.Decision == "aprobado" ? "Aprobado. Esperando a la terminal…" : x.Decision != null ? "Rechazado. Esperando a la terminal…" : todo ? "Si permites todo, no volverá a preguntarte hasta que cierres el servidor. Puede hacer lo mismo que tú en ese equipo." : "Léelo antes: puede hacer lo mismo que tú en esa terminal.", Letra.Menor, C.Suave),
+            x.Decision != null ? null : Fila(10, todo ? Boton("Permitir todo", () => _ = t.PermitirTodo(x), icono: Iconos.Bien, activo: !t.Ocupado) : null, Boton(todo ? "Solo esta vez" : "Aprobar", () => _ = t.Decidir(x, true), todo ? Tono.Borde : Tono.Principal, todo ? null : Iconos.Bien, !t.Ocupado),
+                Boton("Rechazar", () => _ = t.Decidir(x, false), Tono.Peligro, Iconos.Cerrar, !t.Ocupado)).AlInicio()), true, 18);
+    }
+
+    static readonly (string Orden, string Que)[] Atajos = [("icegloo servir", "Conectar este equipo"), ("icegloo list", "Ver tus proyectos"), ("icegloo pull", "Traer cambios"), ("icegloo status", "Ver qué cambiaste"), ("icegloo push", "Subir cambios"), ("icegloo chat", "Leer el chat"), ("icegloo login --publicar", "Permiso para publicar"), ("icegloo logout", "Cerrar sesión")];
     public static FrameworkElement Termux(Termux t)
     {
         void Guia() => Capas.Hoja("Conecta tu terminal", Iconos.Termux, _ =>
         {
-            var proyecto = t.Nombres.Values.FirstOrDefault(); var carpeta = proyecto == null ? null : Regex.Replace(proyecto, @"[^\p{L}\p{N} _.-]", "").TrimStart('.').Trim();
-            return Columna(14, Texto("Hazlo en Termux, en tu móvil Android. Los permisos los das desde aquí.", Letra.Menor, C.Suave), Pasos([("Instala Node (si ya lo tienes, sáltalo):", "pkg install nodejs-lts"), ("Instala IceGloo:", "curl -fsSL https://raw.githubusercontent.com/luisjadiel446-pk/icegGoo/main/cli/instalar.sh | sh"), ("Inicia sesión:", "icegloo login"),
-                ("Descarga un proyecto:", "icegloo clone " + (proyecto == null ? "NOMBRE" : Logica.EntreComillas(proyecto))), ("Entra en su carpeta:", "cd " + (carpeta == null ? "CARPETA" : Logica.EntreComillas(carpeta))), ("Déjala abierta y aprueba desde aquí:", "icegloo terminal --web"), ("Opcional, para que las IA solo vean el proyecto:", "pkg install proot-distro && proot-distro install debian && icegloo terminal --web --aislar")]));
+            return Columna(14, Texto("Conecta este PC, tu móvil o los dos. Tus IA trabajarán en el que dejes abierto.", Letra.Menor, C.Suave),
+                Texto("En Windows (PowerShell)", Letra.Fuerte), Pasos([("Instala Node (si ya lo tienes, sáltalo) y abre otra ventana:", "winget install OpenJS.NodeJS.LTS"), ("Instala IceGloo:", "irm https://raw.githubusercontent.com/luisjadiel446-pk/icegGoo/main/cli/instalar.ps1 | iex"), ("Abre el servidor y déjalo abierto:", "icegloo servir")]),
+                Texto("En Android (Termux) o Linux", Letra.Fuerte), Pasos([("Instala Node (si ya lo tienes, sáltalo):", "pkg install nodejs-lts"), ("Instala IceGloo:", "curl -fsSL https://raw.githubusercontent.com/luisjadiel446-pk/icegGoo/main/cli/instalar.sh | sh"), ("Abre el servidor y déjalo abierto:", "icegloo servir")]),
+                Texto("Cuando una IA quiera trabajar, pulsa «Permitir todo» aquí o en Chat IA, o escríbele el código que sale en la terminal. Solo te lo pide una vez, hasta que cierres el servidor.", Letra.Menor, C.Suave),
+                Texto("¿Prefieres aprobar cada comando? Dentro de la carpeta de un proyecto: icegloo terminal --web", Letra.Menor, C.Suave));
         }, 620, true);
         FrameworkElement Hecho(ComandoTerminal x)
         {
@@ -75,11 +89,11 @@ public static partial class Pantallas
             // Salidas muy largas: se enseña el final, que es donde suele estar el resultado.
             return Columna(2, Texto("$ " + Logica.Visible(x.Command), Letra.Menor, C.Acento, mono: true, seleccionable: true), salida == "" ? null : Texto((salida.Length > 3000 ? "…" : "") + Logica.Visible(salida[Math.Max(0, salida.Length - 3000)..].Replace("\t", "    ")), Letra.Menor, mono: true, seleccionable: true), Texto($"{dice} · {Logica.Hora(x.CreatedAt)}", Letra.Etiqueta, color));
         }
-        return Pagina(t, "Termux", "Aprueba lo que tus IA quieren ejecutar en tu terminal.", () => [
-            Tarjeta(Fila(14, Icono(Iconos.Termux, 26, t.Abiertas.Length == 0 ? C.Suave : C.Verde), Columna(0, Texto(t.Abiertas.Length == 0 ? "Sin terminal abierta" : "Terminal conectada", Letra.Fuerte), Texto(t.Abiertas.Length == 0 ? "Ábrela en Termux con «icegloo terminal --web»." : string.Join(", ", t.Abiertas.Select(a => a.Nombre + (a.Aislada ? " (aislada)" : ""))), Letra.Menor, C.Suave)).Estira(), Enlace("Cómo conectar", Guia)), t.Abiertas.Length > 0),
-            .. t.Pendientes.Select(x => Tarjeta(Columna(10, Chapa("Pide permiso", C.Ambar), Texto($"{x.AuthorName} quiere ejecutar en «{t.Nombres.GetValueOrDefault(x.ProjectId, "proyecto")}»:"), Codigo(Logica.Visible(x.Command), false),
-                Texto(x.Decision == null ? "Léelo antes: puede hacer lo mismo que tú en esa terminal." : x.Decision == "aprobado" ? "Aprobado. Esperando a la terminal…" : "Rechazado. Esperando a la terminal…", Letra.Menor, C.Suave),
-                x.Decision != null ? null : Fila(10, Boton("Aprobar", () => _ = t.Decidir(x, true), icono: Iconos.Bien, activo: !t.Ocupado), Boton("Rechazar", () => _ = t.Decidir(x, false), Tono.Peligro, Iconos.Cerrar, !t.Ocupado)).AlInicio()), true, 18)),
+        return Pagina(t, "Termux", "Tus IA trabajan en tu equipo, con tu permiso.", () => [
+            Tarjeta(Fila(14, Icono(Iconos.Termux, 26, t.Abiertas.Length == 0 ? C.Suave : C.Verde), Columna(0, Texto(t.Abiertas.Length == 0 ? "Sin terminal abierta" : "Terminal conectada", Letra.Fuerte), Texto(t.Abiertas.Length == 0 ? "Ábrela en tu PC o en Termux con «icegloo servir»." : string.Join(", ", t.Abiertas.Select(a => a.Nombre + (a.Equipo != "" ? " · " + a.Equipo : a.Aislada ? " (aislada)" : ""))), Letra.Menor, C.Suave)).Estira(), Enlace("Cómo conectar", Guia)), t.Abiertas.Length > 0),
+            .. t.Pendientes.Select(x => PidePermiso(t, x)),
+            t.Permisos.Length == 0 ? null : Tarjeta(Columna(10, [Texto("Pueden trabajar sin preguntar", Letra.Fuerte), Texto("Hasta que cierres el servidor o se lo quites.", Letra.Menor, C.Suave),
+                .. t.Permisos.Select(x => Fila(12, Avatar(x.Name, null, 34), Texto(x.Name, Letra.Cuerpo, lineas: 1).Estira(), Boton("Quitar", () => _ = t.QuitarPermiso(x), Tono.Peligro, activo: !t.Ocupado)))])),
             new Baldosas { Minimo = 0, Espacio = 8 }.Con(b => { foreach (var (orden, que) in Atajos) b.Children.Add(Pulsable(Caja(Columna(0, Texto(orden, Letra.Menor, mono: true, lineas: 1), Texto(que + " · copiar", Letra.Etiqueta, C.Suave, 1)), C.Panel, borde: C.Linea).Con(c => c.Padding = new(12, 8, 12, 8)), $"Copiar {orden}", () => { Equipo.Copiar(orden); t.Aviso = new("Copiado: " + orden); })); }),
             Caja(Columna(14, t.Hechos.Length == 0 ? [Texto("Aquí saldrán los comandos que pidan tus IA.", Letra.Menor, C.Suave, mono: true)] : t.Hechos.Select(Hecho)), C.Campo, 18, C.Linea, new(14)),
             Tarjeta(Interruptor(t.Automaticos, "Consultas sin preguntar", "Aprueba solo: pwd, ls, ls -l, ls -la, date, uptime, uname -a y df -h. Todo lo demás te lo sigue pidiendo.", si =>
@@ -92,7 +106,7 @@ public static partial class Pantallas
 
     static readonly (string Version, string Fecha, string[] Cambios)[] Cambios =
     [
-        ("3.0 beta", "31 dic 2026", ["Extensiones ligeras: cambian los colores, ponen paneles en Inicio o suman herramientas a Studio.", "Extensiones pesadas: programas completos con su propio diseño y ventana. Puedes ponerles un icono y abrirlas fuera de IceGloo.", "Tú decides qué ve cada extensión, a qué sitios se conecta y si te registras en ella.", "App de Windows nueva, escrita en C#: ya no es la web por dentro.", "Diseño v2.5 en todas las secciones, con tema claro.", "Studio con explorador, colores y la página en vivo al lado del código.", "Busca secciones y proyectos con Ctrl+K.", "Roles en los grupos: administrador, editor y lector.", "Crea programas de Windows desde Studio (cupo compartido: 1 de Windows o 2 APK cada 3 días).", "Los APK y programas se revisan antes de salir en la Store.", "Verificación en dos pasos y sesiones activas.", "Consultas de terminal sin preguntar (apagado por defecto)."]),
+        ("3.0 beta", "1 ene 2027", ["Conecta tu PC o tu móvil con «icegloo servir»: autorizas a una IA una vez y trabaja en la terminal sin preguntarte cada comando.", "Da o quita ese permiso desde Chat IA, Termux o el chat de la propia IA.", "Icono nuevo.", "Extensiones ligeras: cambian los colores, ponen paneles en Inicio o suman herramientas a Studio.", "Extensiones pesadas: programas completos con su propio diseño y ventana. Puedes ponerles un icono y abrirlas fuera de IceGloo.", "Tú decides qué ve cada extensión, a qué sitios se conecta y si te registras en ella.", "App de Windows nueva, escrita en C#: ya no es la web por dentro.", "Diseño v2.5 en todas las secciones, con tema claro.", "Studio con explorador, colores y la página en vivo al lado del código.", "Busca secciones y proyectos con Ctrl+K.", "Roles en los grupos: administrador, editor y lector.", "Crea programas de Windows desde Studio (cupo compartido: 1 de Windows o 2 APK cada 3 días).", "Los APK y programas se revisan antes de salir en la Store.", "Verificación en dos pasos y sesiones activas.", "Consultas de terminal sin preguntar (apagado por defecto)."]),
         ("2.0", "31 dic 2026", ["Diseño nuevo en toda la aplicación.", "Apps para Windows y Android.", "Pantallas de Inicio, Colaborar, Analíticas e Historial.", "Vista previa en vivo en Studio.", "Aprueba los comandos de tus IA desde la app (icegloo terminal --web).", "Si falla la conexión, Studio reintenta guardar."]),
         ("1.3", "31 dic 2026", ["Crea un programa de Windows (.exe) de tu proyecto desde Studio.", "Cupo compartido cada 3 días: 1 de Windows o 2 APK de Android."]),
         ("1.2", "30 dic 2026", ["Crea un APK de tu proyecto desde Studio (2 cada 3 días)."]),

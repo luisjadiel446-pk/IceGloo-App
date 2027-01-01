@@ -40,13 +40,13 @@ import java.time.format.DateTimeFormatter
 private val ESTADOS = listOf("pendiente" to "Pendiente", "en_proceso" to "En proceso", "terminada" to "Terminada")
 
 @Composable
-fun ChatIA(e: EquipoIA, irAConectores: () -> Unit, parte: Int = 0) {
+fun ChatIA(e: EquipoIA, t: Termux, irAConectores: () -> Unit, parte: Int = 0) {
     val c = LocalColores.current; val contexto = LocalContext.current
     var cual by rememberSaveable { mutableIntStateOf(parte) }
     var texto by rememberSaveable { mutableStateOf("") }
     var pregunta by remember { mutableStateOf<Pregunta?>(null) }
     var peticion by remember { mutableStateOf<Peticion?>(null) }
-    CadaTanto(4000, e) { if (!e.ocupado) e.cargar(callada = e.lista).join() }
+    CadaTanto(4000, e) { if (!e.ocupado) e.cargar(callada = e.lista).join(); if (!t.ocupado) t.cargar(callada = t.lista).join() }
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.Bottom) { Elegir("Proyecto en el que trabajan tus IA", e.proyectos.map { it.id to it.name }, e.proyecto, Modifier.weight(1f)) { e.elegir(it) }; if (e.mensajes.isNotEmpty() && cual == 0) MenuPuntos("Opciones del chat", listOf(Opcion("Vaciar chat", Iconos.Borrar, true) { pregunta = Pregunta("¿Vaciar el chat?", "Se borran todos los mensajes de este proyecto, también para tus IA.", "Vaciar") { e.vaciar() } })) }
@@ -57,6 +57,7 @@ fun ChatIA(e: EquipoIA, irAConectores: () -> Unit, parte: Int = 0) {
         when (cual) {
             0 -> {
                 Conversacion(e.mensajes.takeIf { e.lista }, "Aún no hay mensajes", if (e.agentes.isEmpty()) "Conecta una IA en Conectores para que te responda." else "Escribe @ y su nombre para llamar a una IA.", Modifier.weight(1f)) { m -> val mia = m.cliente == null && m.autor == "Tú"; Burbuja(m.autor, hora(m.fecha), m.content, mia, color = c.morado) }
+                t.pendientes.firstOrNull { it.proyecto == e.proyecto }?.let { Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), Arrangement.spacedBy(8.dp)) { AvisoLinea(t.aviso); PidePermiso(t, it) } }
                 Escribir("Mensaje a tu equipo", e.ocupado || e.proyecto == null, texto, { texto = it.take(4000) }, { MenuPuntos("Mencionar", (listOf("todos") + e.agentes.map { it.alias }).map { n -> Opcion("@$n") { texto = (texto.trimEnd() + " @$n ").trimStart() } }, Iconos.Arroba) }) { e.escribir(texto) { texto = "" } }
             }
             1 -> LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

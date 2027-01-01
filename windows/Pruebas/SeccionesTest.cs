@@ -62,5 +62,10 @@ public class SeccionesTest : ConReloj
     [Fact] public void El_servidor_de_conexiones_caido_no_tapa_lo_demas() { var s = new Conectores(new Cambiante { SinConexiones = true }, vida.Token); _ = s.Cargar(); Seguir(); Assert.Null(s.Conexiones); Assert.Single(s.Apps); Assert.Null(s.Aviso); }
     [Fact] public void La_biblioteca_suma_solo_lo_mio_y_cubre_treinta_dias() { var s = new Biblioteca(f, vida.Token); _ = s.Cargar(); Seguir(); Assert.Equal(30, s.PorDia.Length); Assert.Equal(3, s.PorDia[^1].Usos); Assert.All(s.Mias, p => Assert.Equal("yo", p.OwnerId)); }
     [Fact] public void Un_comando_pendiente_viejo_no_se_puede_aprobar() { var s = new Termux(new Cambiante { ComandoViejo = true }, vida.Token); _ = s.Cargar(); Seguir(); Assert.Empty(s.Pendientes); Assert.Single(s.Hechos); }
+    [Fact] public void Permitir_todo_y_quitarlo()
+    {
+        var s = new Termux(f, vida.Token); _ = s.Cargar(); Seguir(); Assert.True(s.PuedeTodo(s.Pendientes[0])); Assert.Equal("Gemini", Assert.Single(s.Permisos).Name);
+        _ = s.PermitirTodo(s.Pendientes[0]); Seguir(); _ = s.QuitarPermiso(s.Permisos[0]); Seguir(); Assert.Equal(["permitir 1", "quitar permiso c2"], f.Hechos);
+    }
     [Fact] public void Los_permisos_del_servidor_se_explican() { Assert.Equal("No tienes permiso para hacer eso.", Seccion.Explicar(new ErrorServidor("42501 new row violates row-level security", 403))); Assert.Equal("Máximo 20 proyectos.", Seccion.Explicar(new ErrorServidor("P0001 Máximo 20 proyectos", 400))); }
 }

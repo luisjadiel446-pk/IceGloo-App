@@ -49,10 +49,11 @@ data class Agente(val id: String, val alias: String, val rol: String = "", val c
 @Serializable data class PruebaMcp(@SerialName("server_name") val nombre: String = "", @SerialName("server_version") val version: String = "", val tools: List<Herramienta> = emptyList())
 @Serializable data class ConexionMcp(val id: String, val name: String, val url: String, val tools: List<Herramienta> = emptyList(), @SerialName("tested_at") val probada: String)
 
-@Serializable data class SesionTerminal(@SerialName("project_id") val proyecto: String, val isolated: Boolean, @SerialName("seen_at") val vista: String)
+@Serializable data class SesionTerminal(@SerialName("project_id") val proyecto: String, val isolated: Boolean, @SerialName("seen_at") val vista: String, /** La da «icegloo servir». Sin ella es la terminal que pregunta por cada comando. */ val session: String? = null, val info: String = "")
+@Serializable data class PermisoTerminal(@SerialName("client_id") val ia: String, val name: String, val session: String)
 @Serializable data class ComandoTerminal(
     val id: Long, @SerialName("project_id") val proyecto: String, @SerialName("author_name") val autor: String, val command: String, val status: String,
-    val decision: String? = null, val output: String? = null, @SerialName("exit_code") val codigo: Int? = null, @SerialName("created_at") val creado: String,
+    val decision: String? = null, val output: String? = null, @SerialName("exit_code") val codigo: Int? = null, @SerialName("created_at") val creado: String, val folder: String = "",
 )
 
 @Serializable data class Totales(val users: Long = 0, val suspended: Long = 0, val items: Long = 0, val hidden: Long = 0, val pending: Long = 0)
@@ -176,6 +177,9 @@ interface Fuente {
 
     suspend fun terminales(): List<SesionTerminal>
     suspend fun comandos(): List<ComandoTerminal>
+    suspend fun permisosTerminal(): List<PermisoTerminal>
+    suspend fun permitirTodo(id: Long): Boolean
+    suspend fun quitarPermiso(ia: String): Boolean
     suspend fun decidir(id: Long, si: Boolean): Boolean
     suspend fun automaticos(): Boolean
     suspend fun ponerAutomaticos(si: Boolean)

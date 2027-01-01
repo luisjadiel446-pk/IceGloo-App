@@ -13,11 +13,12 @@ public enum Modo { Portada, Entrar, Registro, Recuperar }
 public static class Acceso
 {
     /// <summary>Contenido centrado, con el fondo y sitio arriba para mover la ventana.</summary>
+    // La rejilla de en medio hace falta: al maximizar, un ScrollViewer no centra lo que tiene un ancho máximo.
     static Grid Centrada(FrameworkElement dentro, double ancho)
     {
         dentro.MaxWidth = ancho; dentro.Margin = new(28, 60, 28, 40); dentro.VerticalAlignment = VerticalAlignment.Center;
         var tira = new Border { Height = 48, VerticalAlignment = VerticalAlignment.Top, Background = B(Nada), Margin = new(0, 0, Ventana.Botones, 0) }; tira.Loaded += (_, _) => Ventana.Arrastre(tira, true);
-        return Fondo(.5, .1, new Grid { Children = { Desplazable(dentro).Con(s => s.VerticalContentAlignment = VerticalAlignment.Center), tira } });
+        return Fondo(.5, .1, new Grid { Children = { Desplazable(new Grid { Children = { dentro } }).Con(s => s.VerticalContentAlignment = VerticalAlignment.Center), tira } });
     }
     static StackPanel AlMedio(double espacio, params IEnumerable<FrameworkElement?> hijos) => Columna(espacio, hijos.Select(h => h?.AlCentro()));
 
