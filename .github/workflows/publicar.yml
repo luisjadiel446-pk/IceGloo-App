@@ -1,0 +1,45 @@
+name: Publicar versión
+
+# Publica para todo el mundo los archivos de dos compilaciones de main que ya pasaron sus pruebas.
+on:
+  workflow_dispatch:
+    inputs:
+      android: { description: "Número de la ejecución de Android", required: true }
+      windows: { description: "Número de la ejecución de Windows", required: true }
+      etiqueta: { description: "Etiqueta, por ejemplo v3.0.0-beta.7", required: true }
+      titulo: { description: "Título, por ejemplo IceGloo 3.0 beta 7", required: true }
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ANDROID: ${{ inputs.android }}
+      WINDOWS: ${{ inputs.windows }}
+      ETIQUETA: ${{ inputs.etiqueta }}
+      TITULO: ${{ inputs.titulo }}
+    steps:
+      - name: Traer los archivos probados
+        run: |
+          for par in "$ANDROID:.github/workflows/android.yml" "$WINDOWS:.github/workflows/windows.yml"; do
+            [[ "${par%%:*}" =~ ^[0-9]+$ ]] || { echo "Número no válido"; exit 1; }
+            dato=$(gh api "repos/$GH_REPO/actions/runs/${par%%:*}" --jq '"\(.conclusion) \(.head_branch) \(.path)"')
+            [ "$dato" = "success main ${par#*:}" ] || { echo "No es una compilación correcta de main: $dato"; exit 1; }
+          done
+          gh run download "$ANDROID" -n IceGloo-Beta -D a
+          gh run download "$WINDOWS" -n IceGloo-Beta-Windows -D w
+          # Nombres fijos: la página de descarga enlaza siempre a la última versión con ellos.
+          mkdir salen; mv a/IceGloo-Beta.apk salen/IceGloo.apk; mv w/IceGloo-Beta-Setup.exe salen/IceGloo-Setup.exe
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs salen/IceGloo.apk | grep "certificate SHA-256"
+          sha256sum salen/*; ls -l salen
+      - name: Publicar
+        run: |
+          commit=$(gh api "repos/$GH_REPO/actions/runs/$ANDROID" --jq .head_sha)
+          gh release create "$ETIQUETA" salen/* --target "$commit" --title "$TITULO" --latest \
+            --notes "Descarga e instrucciones: https://luisjadiel446-pk.github.io/icegGoo/descargar.html"
