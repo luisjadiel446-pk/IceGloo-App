@@ -25,6 +25,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalUriHandler
+import com.icegloo.app.datos.DESCARGA
 import com.icegloo.app.Cuenta
 import com.icegloo.app.datos.Proyecto
 import com.icegloo.app.datos.Resumen
@@ -33,7 +39,7 @@ import com.icegloo.app.logica.hace
 import com.icegloo.app.ui.*
 
 @Composable
-fun Inicio(cuenta: Cuenta?, resumen: Resumen?, cargando: Boolean, fallo: String?, recargar: () -> Unit, abrirProyecto: (String) -> Unit, ir: (Ruta) -> Unit, paneles: LazyListScope.() -> Unit = {}) {
+fun Inicio(cuenta: Cuenta?, resumen: Resumen?, cargando: Boolean, fallo: String?, recargar: () -> Unit, abrirProyecto: (String) -> Unit, ir: (Ruta) -> Unit, version: String? = null, dejarVersion: () -> Unit = {}, paneles: LazyListScope.() -> Unit = {}) {
     val c = LocalColores.current
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -42,6 +48,7 @@ fun Inicio(cuenta: Cuenta?, resumen: Resumen?, cargando: Boolean, fallo: String?
                 BotonIcono(Iconos.Recargar, "Actualizar", alPulsar = recargar)
             }
         }
+        if (version != null) item { AvisoVersion(version, dejarVersion) }
         if (fallo != null) item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { AvisoLinea(Aviso(fallo, true)); Boton("Reintentar", tono = Tono.BORDE, icono = Iconos.Recargar, ocupado = cargando, alPulsar = recargar) }
         }
@@ -113,13 +120,29 @@ private fun Atajo(texto: String, icono: ImageVector, modifier: Modifier, alPulsa
     }
 }
 
+/** Hay una versión nueva. Sin [dejar] no se puede quitar: es como sale en la campana. */
+@Composable
+fun AvisoVersion(version: String, dejar: (() -> Unit)? = null) {
+    val c = LocalColores.current; val abrir = LocalUriHandler.current
+    var bajando by rememberSaveable { mutableStateOf(false) }
+    Tarjeta(Modifier.fillMaxWidth(), luz = true) {
+        Text("Nueva versión: IceGloo $version", color = c.texto, style = Letra.fuerte)
+        Text(if (bajando) "Cuando termine la descarga, abre IceGloo.apk e instálala encima." else "Se instala encima de esta. Tu cuenta y tus proyectos se quedan.", Modifier.padding(top = 4.dp, bottom = 12.dp), c.suave, style = Letra.menor)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Boton("Descargar", Modifier.weight(1f), icono = Iconos.Descargar) { bajando = runCatching { abrir.openUri(DESCARGA) }.isSuccess }
+            if (dejar != null) Boton("Ahora no", Modifier.weight(1f), Tono.BORDE, alPulsar = dejar)
+        }
+    }
+}
+
 /** Avisos de verdad: comandos que esperan permiso e invitaciones a grupos. */
 @Composable
-fun Avisos(resumen: Resumen?, ir: (Ruta) -> Unit) {
+fun Avisos(resumen: Resumen?, version: String?, ir: (Ruta) -> Unit) {
     val c = LocalColores.current
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 28.dp), Arrangement.spacedBy(12.dp)) {
         Seccion("Avisos", Iconos.Aviso)
-        if (resumen == null || resumen.comandos.isEmpty() && resumen.invitaciones == 0) Text("No tienes nada pendiente.", color = c.suave, style = Letra.cuerpo)
+        if (version != null) AvisoVersion(version)
+        else if (resumen == null || resumen.comandos.isEmpty() && resumen.invitaciones == 0) Text("No tienes nada pendiente.", color = c.suave, style = Letra.cuerpo)
         resumen?.comandos?.forEach { Tarjeta(Modifier.fillMaxWidth(), luz = true, alPulsar = { ir(Ruta.TERMUX) }) { Text("${it.autor} pide permiso para ejecutar:", color = c.texto, style = Letra.fuerte); Text("$ ${it.command}", Modifier.padding(top = 4.dp), c.suave, style = Letra.menor.copy(fontFamily = FontFamily.Monospace), maxLines = 3, overflow = TextOverflow.Ellipsis) } }
         if (resumen != null && resumen.invitaciones > 0) Tarjeta(Modifier.fillMaxWidth(), alPulsar = { ir(Ruta.GRUPOS) }) { Text(contar(resumen.invitaciones, "invitación a un grupo", "invitaciones a grupos"), color = c.texto, style = Letra.fuerte) }
     }

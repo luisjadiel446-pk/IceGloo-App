@@ -37,6 +37,14 @@ public class ModeloTest : ConReloj
         Espera(m.VolverDeGoogle("icegloo://login?code=abcdefgh1234")); Assert.Equal(Fase.Dentro, m.Fase); Assert.Contains(s.Cuerpos, c => c.Contains("code_verifier") && c.Contains("abcdefgh1234")); Assert.Null(caja.Leer("google"));
     }
     [Fact] public void Un_enlace_de_la_Store_espera_y_no_toca_el_acceso() { var m = Nuevo(); Espera(m.Recibir("icegloo://app?id=0b4580a5-cb35-4287-ba5a-4c85a69e3a13")); Assert.Equal("0b4580a5-cb35-4287-ba5a-4c85a69e3a13", m.Ficha); Assert.Null(m.AvisoAcceso); Espera(m.Recibir("icegloo://login?code=abcdefgh1234")); Assert.True(m.AvisoAcceso!.Error); }
+    [Fact] public void Avisa_de_una_version_nueva_hasta_que_se_descarta()
+    {
+        var m = Nuevo(); Espera(m.MirarVersion("3.0.0 beta 2", new VersionFalsa())); Assert.Null(m.VersionNueva); Assert.False(m.AvisaVersion);
+        Espera(m.MirarVersion("3.0.0 beta 1", new VersionFalsa())); Assert.Equal("3.0.0 beta 2", m.VersionNueva); Assert.True(m.AvisaVersion);
+        m.DejarVersion(); Assert.False(m.AvisaVersion); Assert.NotNull(m.VersionNueva); // en la campana sigue
+        foreach (var malo in new[] { new VersionFalsa("{}"), new VersionFalsa("no"), new VersionFalsa(estado: 403), new VersionFalsa("""{"tag_name":"v9.0.0","assets":[]}"""), new VersionFalsa("""{"tag_name":5,"assets":[{"name":"IceGloo-Setup.exe"}]}""") }) { Espera(m.MirarVersion("3.0.0 beta 1", malo)); Assert.Equal("3.0.0 beta 2", m.VersionNueva); }
+        Espera(m.MirarVersion("3.0.0 beta 1", new VersionFalsa("""{"tag_name":"v3.0.0-beta.3","assets":[{"name":"IceGloo-Setup.exe"}]}"""))); Assert.True(m.AvisaVersion);
+    }
     [Fact] public void Un_codigo_que_no_se_pidio_aqui_no_entra() { var m = Nuevo(); Espera(m.VolverDeGoogle("icegloo://login?code=abcdefgh1234")); Assert.True(m.AvisoAcceso!.Error); Assert.Equal(Fase.Fuera, m.Fase); }
     [Fact] public void Salir_borra_todo_aunque_no_haya_red() { var m = Dentro(); s.SinRed = true; Espera(m.Salir()); Assert.Equal(Fase.Fuera, m.Fase); Assert.Null(caja.Leer("sesion")); Assert.Null(m.Cuenta); Assert.Null(m.Secciones); }
     [Fact] public void Cambiar_la_clave_comprueba_antes_la_actual()

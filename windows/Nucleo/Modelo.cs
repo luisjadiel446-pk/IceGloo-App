@@ -118,6 +118,13 @@ public class Modelo : Observable
         AvisoAcceso = null; Recordar = recordar;
         return Intenta(async () => await abrir(Sb.EmpezarGoogle()) ? new("Termina de entrar en el navegador. Volverás aquí solo.") : Mal("No se pudo abrir el navegador."));
     }
+    string? versionNueva;
+    /// <summary>La versión publicada, si es más nueva que esta.</summary>
+    public string? VersionNueva { get => versionNueva; private set => Pon(ref versionNueva, value); }
+    /// <summary>En Inicio deja de salir al pulsar «Ahora no»; en la campana sigue.</summary>
+    public bool AvisaVersion => VersionNueva != null && VersionNueva != ajustes.Leer("version-vista");
+    public void DejarVersion() { ajustes.Poner("version-vista", VersionNueva); Avisar(); }
+    public async Task MirarVersion(string actual, HttpMessageHandler? tubo = null) { if (await Actualizacion.Leer(tubo) is { } v) VersionNueva = Actualizacion.EsNueva(v, actual) ? v : null; }
     /// <summary>Ficha de la Store que pidió un enlace y aún no se ha enseñado. Espera a que se entre en la cuenta.</summary>
     public string? Ficha { get; set; }
     public Task Recibir(string enlace) { if (Logica.FichaDeEnlace(enlace) is not { } id) return VolverDeGoogle(enlace); Ficha = id; return Task.CompletedTask; }

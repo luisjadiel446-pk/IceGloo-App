@@ -48,6 +48,15 @@ fun codigoDeEnlace(enlace: String?): String? = runCatching {
 /** La publicación de icegloo://app?id=…, que es lo que abre un enlace compartido de la Store. */
 fun fichaDeEnlace(enlace: String?): String? = enlace?.let { Regex("""icegloo://app/?\?id=([0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})""").matchEntire(it)?.groupValues?.get(1)?.lowercase() }
 
+/** «v3.0.0-beta.8» y «3.0.0 beta 8» son la misma. Una versión sin «beta» es posterior a todas sus betas. */
+private fun partesVersion(version: String?): List<Int>? = Regex("""v?([0-9]{1,4})\.([0-9]{1,4})\.([0-9]{1,4})(?:[ -]beta[ .]([0-9]{1,4}))?""").matchEntire(version.orEmpty())
+    ?.groupValues?.drop(1)?.map { if (it.isEmpty()) Int.MAX_VALUE else it.toInt() }
+fun nombreVersion(etiqueta: String?): String? = partesVersion(etiqueta)?.let { it.take(3).joinToString(".") + if (it[3] == Int.MAX_VALUE) "" else " beta ${it[3]}" }
+fun esVersionNueva(publicada: String?, actual: String): Boolean {
+    val p = partesVersion(publicada) ?: return false; val q = partesVersion(actual) ?: return false
+    return p.zip(q).firstOrNull { (a, b) -> a != b }?.let { (a, b) -> a > b } ?: false
+}
+
 enum class Accion { ENTRAR, REGISTRO, OTRA }
 
 /** Traduce los errores de Supabase a algo que se entienda. */

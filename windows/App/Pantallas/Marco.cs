@@ -93,18 +93,19 @@ public sealed partial class Marco : Grid
     {
         var titulo = new Zona(ruta, () => Texto(Sitios.First(x => x.Ruta == ruta.V).Nombre, Letra.Seccion, lineas: 1).Margen(32)); var tira = new Border { Child = titulo, Background = B(Nada) }.Estira(); tira.Loaded += (_, _) => Ventana.Arrastre(tira, true);
         var buscar = Pulsable(Caja(Fila(9, Icono(Iconos.Buscar, 16, C.Suave), Texto("Buscar", Letra.Menor, C.Suave, 1).Estira(), Texto("Ctrl K", Letra.Etiqueta, C.Suave, 1)), C.Campo, borde: C.Linea).Con(b => b.Padding = new(12, 0, 10, 0)), "Buscar secciones y proyectos", Buscar); buscar.Height = 36; buscar.Width = 220; buscar.VerticalAlignment = VerticalAlignment.Center;
-        var avisos = new Zona(m, () => BotonIcono(Iconos.Aviso, "Avisos", Avisos, m.Resumen is { } r && r.Comandos.Length + r.Invitaciones > 0));
+        var avisos = new Zona(m, () => BotonIcono(Iconos.Aviso, "Avisos", Avisos, m.VersionNueva != null || m.Resumen is { } r && r.Comandos.Length + r.Invitaciones > 0));
         var cara = new Zona(m, () => { var b = Pulsable(Avatar(m.Cuenta?.Nombre, m.Cuenta?.Foto, 32), "Tu cuenta", () => Ir(Ruta.Ajustes)); b.CornerRadius = new(16); b.VerticalAlignment = VerticalAlignment.Center; ToolTipService.SetToolTip(b, m.Cuenta?.Nombre ?? "Tu cuenta"); return b; });
         return new Border { Child = Fila(10, tira, buscar, avisos, cara).Margen(der: Ventana.Botones + 6), BorderBrush = B(C.Linea), BorderThickness = new(0, 0, 0, 1) };
     }
-    /// <summary>Avisos de verdad: comandos que esperan permiso e invitaciones a grupos.</summary>
+    /// <summary>Avisos de verdad: versión nueva, comandos que esperan permiso e invitaciones a grupos.</summary>
     void Avisos()
     {
         _ = m.Refrescar();
         Capas.Hoja("Avisos", Iconos.Aviso, cerrar => new Zona(m, () =>
         {
-            var r = m.Resumen; if (r == null || r.Comandos.Length == 0 && r.Invitaciones == 0) return Texto("No tienes nada pendiente.", color: C.Suave);
-            return Columna(12, [.. r.Comandos.Select(x => Tarjeta(Columna(4, Texto($"{x.AuthorName} pide permiso para ejecutar:", Letra.Fuerte), Texto("$ " + Logica.Visible(x.Command), Letra.Menor, C.Suave, 3, mono: true)), true, alPulsar: () => { cerrar(); Ir(Ruta.Termux); })),
+            var nueva = m.VersionNueva is { } v ? Pantallas.AvisoVersion(v) : null;
+            var r = m.Resumen; if (r == null || r.Comandos.Length == 0 && r.Invitaciones == 0) return nueva ?? Texto("No tienes nada pendiente.", color: C.Suave);
+            return Columna(12, [nueva, .. r.Comandos.Select(x => Tarjeta(Columna(4, Texto($"{x.AuthorName} pide permiso para ejecutar:", Letra.Fuerte), Texto("$ " + Logica.Visible(x.Command), Letra.Menor, C.Suave, 3, mono: true)), true, alPulsar: () => { cerrar(); Ir(Ruta.Termux); })),
                 r.Invitaciones == 0 ? null : Tarjeta(Texto(Logica.Contar(r.Invitaciones, "invitación a un grupo", "invitaciones a grupos"), Letra.Fuerte), alPulsar: () => { cerrar(); Ir(Ruta.Grupos); })]);
         }), 460, true);
     }

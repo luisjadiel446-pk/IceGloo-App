@@ -26,6 +26,17 @@ public class LogicaTest
         Assert.Equal(id, FichaDeEnlace("icegloo://app?id=" + id)); Assert.Equal(id, FichaDeEnlace("icegloo://app/?id=" + id.ToUpperInvariant())); // Windows puede añadir la barra
         Assert.All([null, "", "icegloo://app", "icegloo://app?id=1", "icegloo://login?id=" + id, "https://app?id=" + id, $"icegloo://app?id={id}&x=1", $"icegloo://app?id={id}\n"], malo => Assert.Null(FichaDeEnlace(malo)));
     }
+    [Theory]
+    [InlineData("v3.0.0-beta.8", "3.0.0 beta 7", true)] [InlineData("v3.0.0-beta.10", "3.0.0 beta 9", true)] [InlineData("v3.0.0", "3.0.0 beta 99", true)] [InlineData("v3.0.1-beta.1", "3.0.0", true)] [InlineData("3.10.0", "3.9.9", true)]
+    [InlineData("v3.0.0-beta.7", "3.0.0 beta 7", false)] [InlineData("v3.0.0-beta.7", "3.0.0 beta 8", false)] [InlineData("v3.0.0-beta.7", "3.0.0", false)] [InlineData("v2.9.9", "3.0.0 beta 1", false)] [InlineData("otra", "3.0.0", false)] [InlineData(null, "3.0.0", false)] [InlineData("v3.0.0", "?", false)]
+    public void Versiones_nuevas(string? publicada, string actual, bool nueva) => Assert.Equal(nueva, Actualizacion.EsNueva(publicada, actual));
+    [Fact] public void Las_dos_apps_llevan_la_misma_version()
+    {
+        static string Aqui([System.Runtime.CompilerServices.CallerFilePath] string ruta = "") => Path.GetDirectoryName(ruta)!;
+        string Saca(string archivo, string patron) => System.Text.RegularExpressions.Regex.Match(File.ReadAllText(Path.Combine(Aqui(), "..", "..", archivo)), patron).Groups[1].Value;
+        var app = Saca("windows/App/IceGloo.csproj", "<InformationalVersion>(.+?)<"); var gradle = "android/app/build.gradle.kts";
+        Assert.Equal(app, Saca("windows/instalador.iss", @"AppVersion=([^\r\n]+)")); Assert.Equal(app, Saca(gradle, "val version = \"(.+?)\"") + " " + Saca(gradle, "val etapa = \"(.+?)\""));
+    }
     [Fact] public void Errores_comprensibles()
     {
         Assert.Contains("Revisa el correo", MensajeError("Invalid login credentials", 400, Accion.Entrar)); Assert.Contains("Confirma tu correo", MensajeError("Email not confirmed", 400, Accion.Entrar));

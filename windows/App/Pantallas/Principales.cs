@@ -11,14 +11,22 @@ namespace IceGloo;
 public static partial class Pantallas
 {
     public static FrameworkElement Inicio(Modelo m) => EnPagina(Columna(16, new Zona(m, () => InicioArriba(m)), m.Secciones is { } s ? Paneles(s.Extensiones) : null, new Zona(m, () => InicioAbajo(m))));
+    /// <summary>Hay una versión nueva. Sin «dejar» no se puede quitar: es como sale en la campana.</summary>
+    public static FrameworkElement AvisoVersion(string version, Action? dejar = null)
+    {
+        var detalle = Texto("Se instala encima de esta. Tu cuenta y tus proyectos se quedan.", Letra.Menor, C.Suave);
+        return Tarjeta(Columna(12, Columna(4, Texto("Nueva versión: IceGloo " + version, Letra.Fuerte), detalle),
+            Fila(10, Boton("Descargar", () => { if (Equipo.Abrir(Actualizacion.Descarga)) detalle.Text = "Cuando termine la descarga, cierra IceGloo y abre IceGloo-Setup.exe."; }, icono: Iconos.Descargar), dejar == null ? null : Boton("Ahora no", dejar, Tono.Borde))), true);
+    }
     static FrameworkElement InicioArriba(Modelo m)
     {
         var r = m.Resumen; var k = m.Cuenta;
         var cabeza = Fila(12, Titular("Hola" + (k == null ? "" : ", " + k.Nombre.Split(' ')[0]), r != null ? Logica.Contar(r.Ias.Length, "IA conectada", "IA conectadas") + " · " + Logica.Contar(r.Proyectos.Length, "proyecto", "proyectos") : m.Fallo == null ? "Cargando tu espacio…" : null).Estira(), m.Cargando ? Girando(20).Margen(10, 10, 10, 10) : BotonIcono(Iconos.Recargar, "Actualizar", () => _ = m.Cargar()));
         var fallo = m.Fallo == null ? null : Columna(10, AvisoLinea(new(m.Fallo, true)), Boton("Reintentar", () => _ = m.Cargar(), Tono.Borde, Iconos.Recargar, ocupado: m.Cargando).AlInicio());
-        if (r == null) return Columna(16, cabeza, fallo);
+        var version = m.AvisaVersion ? AvisoVersion(m.VersionNueva!, m.DejarVersion) : null;
+        if (r == null) return Columna(16, cabeza, version, fallo);
         static FrameworkElement Dato(string titulo, Ruta ruta, params FrameworkElement?[] dentro) => Tarjeta(Columna(4, [Fila(8, Texto(titulo, Letra.Menor, C.Suave).Estira(), Icono(Iconos.Flecha, 16, C.Suave)), .. dentro]), alPulsar: () => Marco.Ir(ruta), nombre: titulo);
-        return Columna(16, cabeza, fallo,
+        return Columna(16, cabeza, version, fallo,
             EnBaldosas(200, [
                 Dato("Proyectos", Ruta.Studio, Fila(8, Cifra("proyectos", r.Proyectos.Length).Estira(), r.Nuevos == 0 ? null : Texto("+" + r.Nuevos, Letra.Etiqueta, C.Verde).Nombrar($"{r.Nuevos} esta semana")), Grafica(r.Actividad, $"{r.Actividad.Sum()} cambios de archivos en 14 días", 40)),
                 Dato("IA conectadas", Ruta.Conectores, Cifra("ias", r.Ias.Length), Texto(r.Ias.Length == 0 ? "Ninguna todavía" : string.Join(", ", r.Ias.Take(2)), Letra.Menor, C.Suave, 2)),

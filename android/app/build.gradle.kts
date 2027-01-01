@@ -5,9 +5,9 @@ plugins {
     alias(libs.plugins.roborazzi)
 }
 
-// La versión de las apps se cambia aquí. El código para Android sale solo: 3.0.0 → 30000.
+// La versión se cambia aquí y en windows/ (IceGloo.csproj e instalador.iss): las dos apps llevan la misma. El código para Android sale solo: 3.0.0 → 30000.
 val version = "3.0.0"
-val etapa = "beta 7"
+val etapa = "beta 8"
 val (mayor, menor, parche) = version.split(".").map(String::toInt)
 
 android {

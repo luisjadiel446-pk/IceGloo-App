@@ -84,6 +84,8 @@ public sealed partial class App : Application, IXamlMetadataProvider
         var aparte = orden.StartsWith(Programa.Aparte); m.SoloExtension = aparte; Ventana.Abrir(m, ajustes, oculta: aparte);
         m.Cambio += () => Ventana.W.DispatcherQueue.TryEnqueue(() => { AbrirSola(); if (m.Fase is Fase.Fuera or Fase.Codigo) VentanaExtension.CerrarTodas(); });
         Equipo.RegistrarEnlace(soloSiFalta: true); _ = m.Empezar(); if (orden != "") Hacer(orden);
+        async Task Versiones() { while (true) { await m.MirarVersion(Equipo.Nombre); await Task.Delay(TimeSpan.FromHours(6)); } }
+        _ = Versiones();
         _ = Programa.Escuchar(t => Ventana.W.DispatcherQueue.TryEnqueue(() => Hacer(t)));
 #endif
     }

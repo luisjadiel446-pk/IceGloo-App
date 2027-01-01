@@ -99,10 +99,10 @@ private fun Dentro(modelo: Modelo) {
     BackHandler(camino.size > 1) { camino = camino.dropLast(1) }
     LaunchedEffect(modelo.ficha) { if (modelo.ficha != null) { pagina = null; ir(Ruta.STORE) } }
     LaunchedEffect(ruta) { if (ruta == Ruta.AJUSTES) modelo.cargarSeguridad() }
-    Armazon(ruta, modelo.cuenta, modelo.resumen?.let { it.comandos.isNotEmpty() || it.invitaciones > 0 } == true, { camino = camino.dropLast(1) }, { buscando = true }, { avisos = true }, ir) {
+    Armazon(ruta, modelo.cuenta, modelo.versionNueva != null || modelo.resumen?.let { it.comandos.isNotEmpty() || it.invitaciones > 0 } == true, { camino = camino.dropLast(1) }, { buscando = true }, { avisos = true }, ir) {
         val s = modelo.secciones
         when (it) {
-            Ruta.INICIO -> Inicio(modelo.cuenta, modelo.resumen, modelo.cargando, modelo.fallo, modelo::cargar, abrirProyecto, ir) { modelo.secciones?.extensiones?.let { x -> paneles(x) } }
+            Ruta.INICIO -> Inicio(modelo.cuenta, modelo.resumen, modelo.cargando, modelo.fallo, modelo::cargar, abrirProyecto, ir, modelo.versionNueva.takeIf { modelo.avisaVersion }, modelo::dejarVersion) { modelo.secciones?.extensiones?.let { x -> paneles(x) } }
             Ruta.MAS -> Mas(modelo.cuenta, modelo.secciones?.extensiones?.conSeccion.orEmpty(), abrirExtension, ir)
             Ruta.PLANES -> Planes()
             Ruta.AJUSTES -> Ajustes(modelo.cuenta, modelo.apariencia, modelo)
@@ -123,7 +123,7 @@ private fun Dentro(modelo: Modelo) {
         }
     }
     if (buscando) ModalBottomSheet({ buscando = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.panel) { Buscador(modelo.resumen?.proyectos.orEmpty(), admin, modelo.secciones?.extensiones?.conSeccion.orEmpty(), abrirExtension, abrirProyecto, ir) }
-    if (avisos) ModalBottomSheet({ avisos = false }, containerColor = c.panel) { Avisos(modelo.resumen, ir) }
+    if (avisos) ModalBottomSheet({ avisos = false }, containerColor = c.panel) { Avisos(modelo.resumen, modelo.versionNueva, ir) }
     pagina?.let { Visor(it) { pagina = null } }
 }
 

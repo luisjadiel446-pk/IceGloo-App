@@ -19,6 +19,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.withTimeoutOrNull
@@ -78,10 +79,23 @@ open class Modelo(app: Application) : AndroidViewModel(app), AccionesCuenta {
         override fun poner(nombre: String, valor: String?) = ajustes.edit().putString("$persona:$nombre", valor).apply()
     }
 
+    /** La versión publicada, si es más nueva que esta. */
+    var versionNueva by mutableStateOf<String?>(null); private set
+    private var versionVista by mutableStateOf(ajustes.getString("version-vista", null))
+    /** En Inicio deja de salir al pulsar «Ahora no»; en la campana sigue. */
+    val avisaVersion get() = versionNueva != null && versionNueva != versionVista
+    fun dejarVersion() { versionVista = versionNueva; ajustes.edit().putString("version-vista", versionNueva).apply() }
+
     private var persona: String? = null
     private var carga: Job? = null
 
     init {
+        if (entera) viewModelScope.launch {
+            while (true) {
+                ultimaVersion()?.let { versionNueva = it.takeIf { v -> esVersionNueva(v, BuildConfig.VERSION_NAME) } }
+                delay(6 * 60 * 60 * 1000L)
+            }
+        }
         viewModelScope.launch {
             nube.estado.collect { estado ->
                 when (estado) {

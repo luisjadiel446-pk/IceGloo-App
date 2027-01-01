@@ -86,6 +86,7 @@ class PantallasTest {
     @Test fun entrar() = foto("2-entrar") { Acceso(acceso, null, true, Modo.ENTRAR) }
     @Test fun codigo() = foto("3-codigo") { PideCodigo({ bien() }, {}) }
     @Test fun inicio() = foto("4-inicio") { marco(Ruta.INICIO) }
+    @Test fun versionNueva() = foto("4-inicio-version") { Armazon(Ruta.INICIO, cuenta, true, {}, {}, {}, {}) { Inicio(cuenta, resumen, false, null, {}, {}, {}, "3.0.0 beta 9") } }
     @Test fun inicioClaro() = foto("4-inicio-claro", oscuro = false) { marco(Ruta.INICIO) }
     @Test fun inicioLetraGrande() = foto("4-inicio-grande", letra = 1.5f) { marco(Ruta.INICIO) }
     @Test fun mas() = foto("5-mas") { marco(Ruta.MAS) }

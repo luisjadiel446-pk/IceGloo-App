@@ -21,7 +21,8 @@ public static class Equipo
     public const string Carpeta = "IceGloo Beta";
 #endif
     public static readonly string Datos = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Carpeta);
-    public static readonly string Nombre = "3.0.0 beta 4";
+    /// <summary>«3.0.0 beta 8». Sale de IceGloo.csproj.</summary>
+    public static readonly string Nombre = System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(Equipo).Assembly)!.InformationalVersion;
 
     public static void Copiar(string texto)
     {

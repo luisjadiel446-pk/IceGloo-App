@@ -4,6 +4,11 @@ using System.Text;
 
 namespace IceGloo;
 
+/// <summary>GitHub con una versión publicada.</summary>
+public class VersionFalsa(string cuerpo = """{"tag_name":"v3.0.0-beta.2","assets":[{"name":"IceGloo-Setup.exe"}]}""", int estado = 200) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage p, CancellationToken c) => Task.FromResult(new HttpResponseMessage((System.Net.HttpStatusCode)estado) { Content = new StringContent(cuerpo) });
+}
 /// <summary>Contesta como Supabase, sin red. Para las pruebas y las capturas.</summary>
 public class ServidorFalso : HttpMessageHandler
 {

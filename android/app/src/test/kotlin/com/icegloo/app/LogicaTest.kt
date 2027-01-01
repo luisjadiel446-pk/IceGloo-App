@@ -1,5 +1,6 @@
 package com.icegloo.app
 
+import com.icegloo.app.datos.versionPublicada
 import com.icegloo.app.logica.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -34,6 +35,12 @@ class LogicaTest {
         val id = "0b4580a5-cb35-4287-ba5a-4c85a69e3a13"
         assertEquals(id, fichaDeEnlace("icegloo://app?id=$id")); assertEquals(id, fichaDeEnlace("icegloo://app/?id=${id.uppercase()}"))
         for (malo in listOf(null, "", "icegloo://app", "icegloo://app?id=1", "icegloo://login?id=$id", "https://app?id=$id", "icegloo://app?id=$id&x=1", "icegloo://app?id=$id\n")) assertNull(malo, fichaDeEnlace(malo))
+    }
+    @Test fun `versiones nuevas`() {
+        for ((publicada, actual) in listOf("v3.0.0-beta.8" to "3.0.0 beta 7", "v3.0.0-beta.10" to "3.0.0 beta 9", "v3.0.0" to "3.0.0 beta 99", "v3.0.1-beta.1" to "3.0.0", "3.10.0" to "3.9.9")) assertTrue(publicada, esVersionNueva(publicada, actual))
+        for ((publicada, actual) in listOf("v3.0.0-beta.7" to "3.0.0 beta 7", "v3.0.0-beta.7" to "3.0.0 beta 8", "v3.0.0-beta.7" to "3.0.0", "v2.9.9" to "3.0.0 beta 1", "otra" to "3.0.0", null to "3.0.0", "v3.0.0" to "?")) assertFalse("$publicada", esVersionNueva(publicada, actual))
+        assertEquals("3.0.0 beta 8", versionPublicada("""{"tag_name":"v3.0.0-beta.8","assets":[{"name":"IceGloo.apk"}]}"""))
+        for (malo in listOf("", "{}", """{"message":"API rate limit exceeded"}""", """{"tag_name":"v9.0.0","assets":[]}""", """{"tag_name":"nada","assets":[{"name":"IceGloo.apk"}]}""")) assertNull(malo, versionPublicada(malo))
     }
     @Test fun `errores comprensibles`() {
         assertTrue("Revisa el correo" in mensajeError("Invalid login credentials", 400, Accion.ENTRAR))
