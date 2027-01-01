@@ -1,0 +1,77 @@
+name: iPhone y Mac
+
+on:
+  push:
+    branches: [main, "claude/**"]
+    paths: ["apple/**", "android/app/src/main/assets/visor/**", "android/app/src/main/resources/extensiones/**", ".github/workflows/apple.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apps:
+    name: Apps
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar
+        run: |
+          xcodebuild -version
+          brew install xcodegen >/dev/null 2>&1 || brew install xcodegen
+          cd apple && xcodegen -q
+      - name: Pruebas de la lógica
+        run: swift test --package-path apple 2>&1 | tail -20
+      - name: App de Mac
+        run: |
+          cd apple; mkdir -p salida
+          xcodebuild -project IceGloo.xcodeproj -scheme IceGloo -configuration Release -destination "generic/platform=macOS" -derivedDataPath salida/dd ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO build > salida/log 2>&1 || { grep -E "error:|FAILED" salida/log | sort -u | head -80; exit 1; }
+          grep -E "warning: " salida/log | grep "/apple/" | sort -u | head -40 || true
+      - name: App de iPhone
+        run: |
+          cd apple; mkdir -p salida
+          xcodebuild -project IceGloo.xcodeproj -scheme IceGloo -configuration Release -destination "generic/platform=iOS" -derivedDataPath salida/dd CODE_SIGNING_ALLOWED=NO build > salida/log 2>&1 || { grep -E "error:|FAILED" salida/log | sort -u | head -80; exit 1; }
+          grep -E "warning: " salida/log | grep "/apple/" | sort -u | head -40 || true
+      - name: Empaquetar
+        run: bash apple/empaquetar.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: IceGloo-Mac, path: apple/salida/IceGloo.dmg, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        with: { name: IceGloo-iPhone, path: apple/salida/IceGloo.ipa, if-no-files-found: error }
+
+  pantallas:
+    name: Pantallas ${{ matrix.en }}
+    runs-on: macos-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: { en: [iPhone, Mac] }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar
+        run: |
+          brew install xcodegen >/dev/null 2>&1 || brew install xcodegen
+          cd apple && xcodegen -q
+      - name: Compilar
+        id: compilar
+        run: |
+          cd apple; mkdir -p salida
+          if [ "${{ matrix.en }}" = iPhone ]; then
+            id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone') and 'Pro Max' not in x['name'] and 'Plus' not in x['name'] and 'SE' not in x['name']][-1])")
+            xcrun simctl boot "$id"; echo "donde=platform=iOS Simulator,id=$id" >> "$GITHUB_OUTPUT"
+          else echo "donde=platform=macOS,arch=$(uname -m)" >> "$GITHUB_OUTPUT"; fi
+          donde=$(grep '^donde=' "$GITHUB_OUTPUT" | cut -d= -f2-)
+          xcodebuild -project IceGloo.xcodeproj -scheme IceGloo -configuration Muestra -destination "$donde" -derivedDataPath salida/dd build-for-testing > salida/log 2>&1 || { grep -E "error:|FAILED" salida/log | sort -u | head -80; exit 1; }
+      - name: Probar
+        run: |
+          cd apple; set -o pipefail
+          xcodebuild -project IceGloo.xcodeproj -scheme IceGloo -configuration Muestra -destination "${{ steps.compilar.outputs.donde }}" -derivedDataPath salida/dd -resultBundlePath salida/pruebas.xcresult test-without-building 2>&1 | grep -E "error:|Test Case.*(passed|failed)|Executed|crash|TEST " | cut -c1-500
+      - name: Imágenes en el registro
+        if: always()
+        run: |
+          cd apple/salida && xcrun xcresulttool export attachments --path pruebas.xcresult --output-path img >/dev/null && python3 ../imagenes.py img

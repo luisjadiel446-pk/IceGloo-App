@@ -1,0 +1,78 @@
+# El proyecto de Xcode se crea con «xcodegen» a partir de este archivo.
+name: IceGloo
+options:
+  bundleIdPrefix: com.icegloo
+  developmentLanguage: es
+  deploymentTarget: { iOS: "17.0", macOS: "14.0" }
+# «Muestra» es la app con datos inventados: solo para pruebas y capturas.
+configs: { Debug: debug, Muestra: debug, Release: release }
+settings:
+  base:
+    VERSION_VISIBLE: 3.0.0 beta 9
+    MARKETING_VERSION: 3.0.0
+    CURRENT_PROJECT_VERSION: 9
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_STYLE: Automatic
+    "CODE_SIGN_IDENTITY[sdk=macosx*]": "-"
+    "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"
+    DEAD_CODE_STRIPPING: YES
+targets:
+  IceGloo:
+    type: application
+    platform: auto
+    supportedDestinations: [iOS, macOS]
+    sources:
+      - path: App
+      - path: Nucleo
+      - path: Muestra
+      - { path: ../android/app/src/main/assets/visor, type: folder, buildPhase: resources }
+      - { path: ../android/app/src/main/resources/extensiones, type: folder, buildPhase: resources }
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.icegloo.app
+        PRODUCT_NAME: IceGloo
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SUPPORTS_MACCATALYST: NO
+        EXCLUDED_SOURCE_FILE_NAMES: [FuenteFalsa.swift, ServidorFalso.swift, Capturas.swift]
+      configs:
+        Muestra: { SWIFT_ACTIVE_COMPILATION_CONDITIONS: "DEBUG MUESTRA", EXCLUDED_SOURCE_FILE_NAMES: "" }
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: IceGloo
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [es]
+        VersionVisible: $(VERSION_VISIBLE)
+        CFBundleURLTypes: [{ CFBundleURLName: com.icegloo.app, CFBundleURLSchemes: [icegloo] }]
+        LSApplicationCategoryType: public.app-category.developer-tools
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: { UIColorName: Lanzamiento }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+  PruebasApp:
+    type: bundle.unit-test
+    platform: auto
+    supportedDestinations: [iOS, macOS]
+    sources: [PruebasApp]
+    dependencies: [{ target: IceGloo }]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/IceGloo.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/IceGloo
+        BUNDLE_LOADER: $(TEST_HOST)
+  PruebasPantalla:
+    type: bundle.ui-testing
+    platform: auto
+    supportedDestinations: [iOS, macOS]
+    sources: [PruebasPantalla]
+    dependencies: [{ target: IceGloo }]
+    settings: { base: { GENERATE_INFOPLIST_FILE: YES, TEST_TARGET_NAME: IceGloo } }
+schemes:
+  IceGloo:
+    build: { targets: { IceGloo: all } }
+    run: { config: Debug }
+    test: { config: Muestra, targets: [PruebasApp, PruebasPantalla] }
+    archive: { config: Release }

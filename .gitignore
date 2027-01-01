@@ -12,3 +12,12 @@ obj/
 windows/**/bin/
 windows/**/obj/
 windows/salida/
+
+# iPhone y Mac: el proyecto de Xcode se crea con xcodegen
+apple/*.xcodeproj/
+apple/Info.plist
+apple/.build/
+apple/salida/
+*.ipa
+*.dmg
+.DS_Store
