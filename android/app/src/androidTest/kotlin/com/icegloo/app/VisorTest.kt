@@ -49,11 +49,12 @@ class VisorTest {
     @Test fun loYaAbiertoFuncionaSinConexion() {
         fun orden(t: String) { android.os.ParcelFileDescriptor.AutoCloseInputStream(pruebas.uiAutomation.executeShellCommand(t)).use { it.readBytes() } }
         fun sale() = runCatching { (java.net.URL("https://cdn.jsdelivr.net/npm/jquery@3.7.1/package.json").openConnection() as java.net.HttpURLConnection).run { connectTimeout = 3000; readTimeout = 3000; useCaches = false; try { responseCode } finally { disconnect() } } }.isSuccess
-        fun hasta(listo: () -> Boolean) { for (i in 1..40) { if (listo()) return; Thread.sleep(1000) }; org.junit.Assert.fail("la conexión no ha cambiado") }
+        fun hasta(que: String, listo: () -> Boolean) { for (i in 1..40) { if (listo()) return; Thread.sleep(1000) }; org.junit.Assert.fail(que) }
         fun prueba(marca: String) { val v = abrir("<body><script src='https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js'></script><script>localStorage.setItem('resultado', '$marca-' + typeof window.jQuery)</script></body>"); guardado(v, "$marca-function"); pruebas.runOnMainSync { v.clearCache(true); v.destroy() } }
         prueba("con")
-        // En algún emulador apagar wifi y datos no basta: el proxy que no existe corta lo que quede.
-        try { orden("svc wifi disable"); orden("svc data disable"); orden("settings put global http_proxy 127.0.0.1:9"); hasta { !sale() }; prueba("sin") } finally { orden("settings put global http_proxy :0"); orden("svc wifi enable"); orden("svc data enable"); hasta { sale() } }
+        // El wifi del emulador de Android 8 tarda minutos en volver: ahí se corta con un proxy que no existe.
+        val (corta, vuelve) = if (android.os.Build.VERSION.SDK_INT < 30) listOf("settings put global http_proxy 127.0.0.1:9") to listOf("settings put global http_proxy :0") else listOf("svc wifi disable", "svc data disable") to listOf("svc wifi enable", "svc data enable")
+        try { corta.forEach(::orden); hasta("sigue habiendo conexión") { !sale() }; prueba("sin") } finally { vuelve.forEach(::orden); hasta("no vuelve la conexión") { sale() } }
     }
     /** Sin sesión, una extensión abierta desde su icono lleva a entrar en IceGloo. */
     @Test fun desdeSuIconoPideEntrar() {
