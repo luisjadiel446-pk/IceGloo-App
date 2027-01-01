@@ -52,9 +52,10 @@ class VisorTest {
         fun hasta(que: String, listo: () -> Boolean) { for (i in 1..40) { if (listo()) return; Thread.sleep(1000) }; org.junit.Assert.fail(que) }
         fun prueba(marca: String) { val v = abrir("<body><script src='https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js'></script><script>localStorage.setItem('resultado', '$marca-' + typeof window.jQuery)</script></body>"); guardado(v, "$marca-function"); pruebas.runOnMainSync { v.clearCache(true); v.destroy() } }
         prueba("con")
-        // El wifi del emulador de Android 8 tarda minutos en volver: ahí se corta con un proxy que no existe.
-        val (corta, vuelve) = if (android.os.Build.VERSION.SDK_INT < 30) listOf("settings put global http_proxy 127.0.0.1:9") to listOf("settings put global http_proxy :0") else listOf("svc wifi disable", "svc data disable") to listOf("svc wifi enable", "svc data enable")
-        try { corta.forEach(::orden); hasta("sigue habiendo conexión") { !sale() }; prueba("sin") } finally { vuelve.forEach(::orden); hasta("no vuelve la conexión") { sale() } }
+        (pruebas.targetContext.applicationContext as IceApp).bibliotecas.pedir("https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js", emptyMap())!!.use { org.junit.Assert.assertNull("sale de la copia, no de la red", it.networkResponse) }
+        // El emulador de Android 8 no deja cortar la conexión.
+        if (android.os.Build.VERSION.SDK_INT < 30) return prueba("copia")
+        try { orden("svc wifi disable"); orden("svc data disable"); hasta("sigue habiendo conexión") { !sale() }; prueba("sin") } finally { orden("svc wifi enable"); orden("svc data enable"); hasta("no vuelve la conexión") { sale() } }
     }
     /** Sin sesión, una extensión abierta desde su icono lleva a entrar en IceGloo. */
     @Test fun desdeSuIconoPideEntrar() {
