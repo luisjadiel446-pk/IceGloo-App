@@ -10,18 +10,18 @@ namespace IceGloo;
 public static partial class Pantallas
 {
     const string EntrarEn = "Inicia sesión en IceGloo cuando te lo pida y elige los permisos.";
-    record Guia(string Nombre, string Donde, (string Texto, string? Orden)[] Pasos, string? Nota = null, string? Abrir = null, bool Puesto = false);
+    record Guia(string Nombre, string Donde, (string Texto, string? Orden)[] Pasos, string? Nota = null, string? Abrir = null);
     const string Pega = "Pega la dirección. Ya está copiada:";
     static readonly Guia[] Guias =
     [
-        new("Claude", "App y web", [("Pulsa «Conectar». Claude se abre con IceGloo ya escrito: confirma con «Add».", null), (EntrarEn, null), ("En un chat, activa IceGloo desde el botón +.", null)], "Si la ventana sale vacía, pega la dirección: ya está copiada. El plan gratis de Claude solo admite un conector propio.", Enlaces.Claude, true),
+        new("Claude", "App y web", [("Claude se abre con IceGloo ya escrito: confirma con «Add».", null), (EntrarEn, null), ("En un chat, activa IceGloo desde el botón +.", null)], "Si la ventana sale vacía, pega la dirección: ya está copiada. El plan gratis de Claude solo admite un conector propio.", Enlaces.Claude),
         new("ChatGPT", "Web", [("En «Plugins», pulsa + y elige «Add custom MCP server».", null), (Pega, Servidor.Conector), (EntrarEn, null)], "Según OpenAI, es para cuentas Business, Enterprise y Edu, y solo en la web.", "https://chatgpt.com/plugins"),
         new("Gemini", "Web", [("Abre Ajustes → «Connected Apps» y busca «Custom apps».", null), (Pega, Servidor.Conector), (EntrarEn, null)], "Solo con cuenta personal, desde la web y, por ahora, con Gemini en inglés.", "https://gemini.google.com/apps"),
         new("Grok", "Web", [("Pulsa «New Connector» y elige «Custom».", null), (Pega, Servidor.Conector), (EntrarEn, null)], "Suele pedir un plan de pago.", "https://grok.com/connectors"),
         new("Mistral", "Le Chat, web", [("Pulsa «Add Connector» y abre «Custom MCP Connector».", null), (Pega, Servidor.Conector), ("De nombre pon icegloo, sin espacios.", null), (EntrarEn, null)], null, "https://chat.mistral.ai/connections"),
         new("Perplexity", "Web", [("Elige «Add custom» → «Add MCP connector» y marca «Remote».", null), (Pega, Servidor.Conector), (EntrarEn, null)], "Necesita un plan de pago.", "https://www.perplexity.ai/account/connectors"),
-        new("Cursor", "Editor", [("Pulsa «Conectar». Cursor se abre con IceGloo ya escrito: confirma con «Install».", null), (EntrarEn, null)], "Cursor tiene que estar instalado en este PC.", Enlaces.Cursor, true),
-        new("VS Code", "Editor", [("Pulsa «Conectar». VS Code se abre con IceGloo ya escrito: confirma con «Install».", null), (EntrarEn, null)], "VS Code tiene que estar instalado en este PC.", Enlaces.VsCode, true),
+        new("Cursor", "Editor", [("Cursor se abre con IceGloo ya escrito: confirma con «Install».", null), (EntrarEn, null)], "Cursor tiene que estar instalado en este PC.", Enlaces.Cursor),
+        new("VS Code", "Editor", [("VS Code se abre con IceGloo ya escrito: confirma con «Install».", null), (EntrarEn, null)], "VS Code tiene que estar instalado en este PC.", Enlaces.VsCode),
         new("Claude Code", "Terminal", [("Añade IceGloo:", "claude mcp add --transport http --scope user icegloo " + Servidor.Conector), ("Abre Claude Code, escribe este comando y entra en icegloo:", "/mcp"), (EntrarEn, null)]),
         new("Gemini CLI", "Terminal", [("Añade IceGloo:", "gemini mcp add --transport http --scope user icegloo " + Servidor.Conector), ("Abre Gemini CLI y escribe:", "/mcp auth icegloo"), (EntrarEn, null)]),
         new("Codex CLI", "Terminal", [("Añade IceGloo:", "codex mcp add icegloo --url " + Servidor.Conector), ("Inicia sesión:", "codex mcp login icegloo"), (EntrarEn, null)]),
@@ -37,7 +37,7 @@ public static partial class Pantallas
             if (g.Abrir is not { } enlace) return; Equipo.Copiar(Servidor.Conector);
             if (!Equipo.Abrir(enlace) && !Equipo.AbrirEditor(enlace)) k.Aviso = new($"No se ha podido abrir {g.Nombre}. Comprueba que esté instalado.", true);
         }
-        void Abrir(Guia g) => Capas.Hoja("Conectar " + g.Nombre, null, _ => Columna(14, new Zona(k, () => AvisoLinea(k.Aviso is { Error: true } a ? a : null)), Pasos(g.Pasos), g.Nota == null ? null : Texto(g.Nota, Letra.Menor, C.Suave), g.Abrir == null ? null : Boton(g.Puesto ? "Conectar" : "Abrir " + g.Nombre, () => Ir(g), icono: Iconos.Web, ancho: true)), 560, true);
+        void Abrir(Guia g) => Capas.Hoja("Conectar " + g.Nombre, null, _ => Columna(14, new Zona(k, () => AvisoLinea(k.Aviso is { Error: true } a ? a : null)), Pasos(g.Pasos), g.Nota == null ? null : Texto(g.Nota, Letra.Menor, C.Suave), g.Abrir == null ? null : Boton("Abrir otra vez", () => Ir(g), icono: Iconos.Web, ancho: true)), 560, true);
         void Conectar(string nombre0, string url0)
         {
             k.Prueba = null; k.Aviso = null; var toca = new Marcha(); Campo nombre = new("Nombre", nombre0, maximo: 60), url = new("Dirección", url0, "https://…/mcp", alCambiar: toca.Tocar); PruebaMcp? Bien() => k.Prueba is { } p && p.Url == url.Valor.Trim() ? p.Datos : null;

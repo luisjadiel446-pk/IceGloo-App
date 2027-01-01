@@ -39,12 +39,12 @@ import java.time.format.DateTimeFormatter
 
 const val DIRECCION_MCP = "https://ptwlwzbhjwdrreeyiisu.supabase.co/functions/v1/icegloo"
 private const val ENTRAR = "Inicia sesión en IceGloo cuando te lo pida y elige los permisos."
-private data class Guia(val nombre: String, val donde: String, val pasos: List<Pair<String, String?>>, val nota: String? = null, val abrir: String? = null, /** La IA recibe el nombre y la dirección ya puestos. */ val puesto: Boolean = false)
+private data class Guia(val nombre: String, val donde: String, val pasos: List<Pair<String, String?>>, val nota: String? = null, val abrir: String? = null)
 /** Abre en Claude la ventana de conector nuevo, con IceGloo ya escrito. Es el enlace que documenta Claude. */
 private val CLAUDE = "https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=IceGloo&connectorUrl=" + java.net.URLEncoder.encode(DIRECCION_MCP, "UTF-8")
 private const val PEGA = "Pega la dirección. Ya está copiada:"
 private val GUIAS = listOf(
-    Guia("Claude", "App y web", listOf("Toca «Conectar». Claude se abre con IceGloo ya escrito: confirma con «Add»." to null, ENTRAR to null, "En un chat, activa IceGloo desde el botón +." to null), "Si la ventana sale vacía, pega la dirección: ya está copiada. El plan gratis de Claude solo admite un conector propio.", CLAUDE, true),
+    Guia("Claude", "App y web", listOf("Claude se abre con IceGloo ya escrito: confirma con «Add»." to null, ENTRAR to null, "En un chat, activa IceGloo desde el botón +." to null), "Si la ventana sale vacía, pega la dirección: ya está copiada. El plan gratis de Claude solo admite un conector propio.", CLAUDE),
     Guia("ChatGPT", "Web", listOf("En «Plugins», toca + y elige «Add custom MCP server»." to null, PEGA to DIRECCION_MCP, ENTRAR to null), "Según OpenAI, es para cuentas Business, Enterprise y Edu, y solo en la web.", "https://chatgpt.com/plugins"),
     Guia("Gemini", "Web", listOf("Abre Ajustes → «Connected Apps» y busca «Custom apps»." to null, PEGA to DIRECCION_MCP, ENTRAR to null), "Solo con cuenta personal, desde la web y, por ahora, con Gemini en inglés.", "https://gemini.google.com/apps"),
     Guia("Grok", "Web", listOf("Toca «New Connector» y elige «Custom»." to null, PEGA to DIRECCION_MCP, ENTRAR to null), "Suele pedir un plan de pago.", "https://grok.com/connectors"),
@@ -87,7 +87,7 @@ fun ConectoresPantalla(k: Conectores) {
         Seccion("Conectar ${g.nombre}")
         g.pasos.forEachIndexed { i, (texto, codigo) -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text("${i + 1}. $texto", color = c.texto, style = Letra.cuerpo); if (codigo != null) Codigo(codigo) } }
         if (g.nota != null) Text(g.nota, color = c.suave, style = Letra.menor)
-        if (g.abrir != null) Boton(if (g.puesto) "Conectar" else "Abrir ${g.nombre}", Modifier.fillMaxWidth(), icono = Iconos.Web) { conectar(g) }
+        if (g.abrir != null) Boton("Abrir otra vez", Modifier.fillMaxWidth(), icono = Iconos.Web) { conectar(g) }
     } }
     if (agregando != null) Hoja({ agregando = null }) { AgregarIA(k) { agregando = null } }
     conectando?.let { (nombre0, url0) -> Hoja({ conectando = null }) {

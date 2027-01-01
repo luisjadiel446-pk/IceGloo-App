@@ -33,6 +33,10 @@ static class AvisoDeVersion
         if (v == null || !Actualizacion.EsNueva(v, Equipo.Nombre) || Vistas.Leer("version") == v) return;
         if (Ensenar(v)) YaVista(v);
     }
+#if MUESTRA
+    /// <summary>Cuántos avisos nuestros hay en el centro de notificaciones.</summary>
+    public static int Puestos => ToastNotificationManager.History.GetHistory(Id).Count;
+#endif
     public static bool Ensenar(string version)
     {
         try
