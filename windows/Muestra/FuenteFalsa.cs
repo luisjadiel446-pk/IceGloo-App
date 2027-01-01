@@ -97,7 +97,7 @@ public class FuenteFalsa : IFuente
         new("x1", "Notas", "Notas para ti y un tablón para todos los que la usan.", "1.0", ["perfil"], "index.html", null),
         new("x2", "Aurora", "Verdes y violetas para toda la app.", "1.0", [], null, System.Text.Json.Nodes.JsonNode.Parse(Extensible.Plantilla("aspecto")[Extensible.Ficha])!["tema"]!.ToJsonString()),
         new("x3", "Panel de grupos", "Tareas y calendario para cada grupo.", "2.1", ["grupos", "internet:api.ejemplo.com", "perfil"], "index.html", null, Icon: Extensible.Plantilla("seccion")["icono.png"]),
-        new("x4", "El tiempo", "La temperatura de tu ciudad, en Inicio.", "1.0", ["internet:api.open-meteo.com"], null, null, Panel: "index.html", PanelHeight: 150),
+        new("x4", "El tiempo", "La temperatura de tu ciudad, en Inicio.", "1.0", ["internet:api.open-meteo.com", "internet:geocoding-api.open-meteo.com"], null, null, Panel: "index.html", PanelHeight: 150),
         new("x5", "Revisor", "Avisa de lo que conviene arreglar en un proyecto.", "1.0", ["proyectos"], null, null, Tool: "index.html"),
     ];
     public List<Puesta> Puestas { get; } = [new("x1", ["perfil"]), new("x2", []), new("x3", ["grupos", "internet:api.ejemplo.com"])]; public Dictionary<(bool Comun, string Clave), System.Text.Json.Nodes.JsonNode> Guardado { get; } = [];
