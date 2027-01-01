@@ -94,7 +94,7 @@ extension EnvironmentValues { var sinRed: Bool { get { self[ClaveSinRed.self] } 
         let archivos = sinRed ? pagina.archivos.mapValues { $0.hasPrefix("data:") ? $0 : Bibliotecas.desviar($0) } : pagina.archivos
         if !sinRed { let p = pagina; Task { await Equipo.bibliotecas.guardar(p.archivos) { Extensible.sitioPermitido($0, sitios + ["cdn.jsdelivr.net"]) } } }
         var d: [String: Json] = ["id": .texto(pagina.id), "entry": .texto(pagina.principal), "files": .objeto(archivos.mapValues(Json.texto))]
-        if pagina.puente != nil { d["extension"] = ["oscuro": .si(colores.oscuro), "internet": .lista(sitios.map(Json.texto)), "fotos": .texto(Marco.fotos), "colores": .objeto(colores.paraWeb)] }
+        if pagina.puente != nil { d["extension"] = ["oscuro": .bool(colores.oscuro), "internet": .lista(sitios.map(Json.texto)), "fotos": .texto(Marco.fotos), "colores": .objeto(colores.paraWeb)] }
         w.evaluateJavaScript("abrir(\(Json.objeto(d).escrito))")
     }
     /// Solo escucha al visor de la app: la página que va dentro no puede hacerse pasar por él.
