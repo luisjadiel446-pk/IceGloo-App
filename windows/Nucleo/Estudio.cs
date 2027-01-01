@@ -57,7 +57,7 @@ public static class Estudio
     static readonly Lazy<(Regex, Tinta[])> Css = new(() => (R($$"""(/\*[\s\S]*?(?:\*/|\z))|({{Comillas}})|(@[\w-]+|[.#][A-Za-z](?>[\w-]*)(?=[^;{}]{0,300}\{))|((?<![\w-])(?>[\w-]+)(?=\s{0,20}:[^{}]{0,300}[;}]))|(#[0-9a-fA-F]{3,8}\b|\b[0-9][\w.%]*)"""), [Tinta.Comentario, Tinta.Texto, Tinta.Etiqueta, Tinta.Atributo, Tinta.Numero]));
     static readonly Lazy<(Regex, Tinta[])> Json = new(() => (R($$"""("(?>(?:\\.|[^"\\\n])*)"(?=\s{0,20}:))|({{Comillas}})|\b(true|false|null)\b|(-?{{Cifra}})"""), [Tinta.Atributo, Tinta.Texto, Tinta.Palabra, Tinta.Numero]));
     static readonly Lazy<(Regex, Tinta[])> Py = new(() => (R($$"""(#[^\n]*)|("{3}[\s\S]*?(?:"{3}|\z)|{{Comillas}})|\b({{PalabrasPy}})\b|({{Cifra}})"""), [Tinta.Comentario, Tinta.Texto, Tinta.Palabra, Tinta.Numero]));
-    static readonly Lazy<(Regex, Tinta[])> Md = new(() => (R(@"(?m)(^#{1,6} [^\n]*)|(`[^`\n]*`)|(\[[^\]\n]*\]\([^)\n]*\))"), [Tinta.Etiqueta, Tinta.Texto, Tinta.Atributo]));
+    static readonly Lazy<(Regex, Tinta[])> Md = new(() => (R(@"(?m)(^#{1,6} [^\n]*)|(`[^`\n]*`)|(\[[^\]\n]{0,300}\]\([^)\n]{0,2000}\))"), [Tinta.Etiqueta, Tinta.Texto, Tinta.Atributo]));
 
     /// <summary>A partir de aquí colorear haría lenta la escritura.</summary>
     public const int MaximoColoreado = 40_000;
@@ -70,7 +70,9 @@ public static class Estudio
         var (busca, tintas) = regla.Value;
         try
         {
-            for (var m = busca.Match(texto); m.Success; m = m.NextMatch())
+            // El tope de cada regla es por trozo: este es el del texto entero. Lo que no dé tiempo se queda sin color.
+            var fin = Environment.TickCount64 + 400;
+            for (var m = busca.Match(texto); m.Success && Environment.TickCount64 < fin; m = m.NextMatch())
                 for (var i = 0; i < tintas.Length; i++)
                     if (m.Groups[i + 1] is { Success: true, Length: > 0 } g) { salida.Add(new(g.Index, g.Index + g.Length, tintas[i])); break; }
         }
