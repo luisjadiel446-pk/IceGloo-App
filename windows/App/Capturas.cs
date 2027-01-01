@@ -48,7 +48,7 @@ static class Capturas
                 await Hasta(() => m.Fase == Fase.Fuera); await Pausa(ruta == Ruta.Studio ? 1500 : 250); await Entrar(tarda);
                 Bien(m.Fase == Fase.Dentro && m.Cuenta?.Perfil.UserId == servidor.Persona, $"de {ruta} a otra cuenta (red {tarda} ms)");
             }
-        Bien(!File.Exists(Path.Combine(Equipo.Datos, "fallos.txt")), "sin fallos apuntados"); Ventana.W.DispatcherQueue.Luego(() => throw new InvalidOperationException("a propósito")); await Pausa(300); Bien(true, "un fallo inesperado no cierra la app");
+        Bien(!File.Exists(Path.Combine(Equipo.Datos, "fallos.txt")), "sin fallos apuntados"); Ventana.W.DispatcherQueue.Luego(() => throw new InvalidOperationException("a propósito")); await Pausa(300); var apuntado = Path.Combine(Equipo.Datos, "fallos.txt"); Bien(File.Exists(apuntado) && File.ReadAllText(apuntado).Contains("a propósito"), "un fallo inesperado se apunta y no cierra la app"); File.Delete(apuntado);
         await Foto("50-otra-cuenta");
     }
     static async Task Recorrer()
