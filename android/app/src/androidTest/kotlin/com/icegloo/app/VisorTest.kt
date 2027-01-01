@@ -48,8 +48,10 @@ class VisorTest {
     /** Sin sesión, una extensión abierta desde su icono lleva a entrar en IceGloo. */
     @Test fun desdeSuIconoPideEntrar() {
         val a = pruebas.startActivitySync(ExtensionActivity.paraAcceso(pruebas.targetContext, "00000000-0000-0000-0000-000000000000"))
-        var esta = false; for (i in 1..40) { esta = pruebas.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText("Abrir IceGloo")?.isNotEmpty() == true; if (esta) break; Thread.sleep(500) }
-        org.junit.Assert.assertTrue("no se ve la pantalla de entrar", esta); a.finish()
+        // Compose no responde a las búsquedas por texto de Android: hay que recorrer lo que se ve.
+        fun textos(n: android.view.accessibility.AccessibilityNodeInfo?): List<String> = if (n == null) emptyList() else listOfNotNull(n.text?.toString(), n.contentDescription?.toString()) + (0 until n.childCount).flatMap { textos(n.getChild(it)) }
+        var vistos = emptyList<String>(); for (i in 1..40) { vistos = textos(pruebas.uiAutomation.rootInActiveWindow); if ("Abrir IceGloo" in vistos) break; Thread.sleep(500) }
+        org.junit.Assert.assertTrue("no se ve la pantalla de entrar, sino $vistos", "Abrir IceGloo" in vistos && "Entra en IceGloo para usarla" in vistos); a.finish()
         val dibujo = Accesos.dibujo(com.icegloo.app.datos.Agregado("x", "Notas", icon = Plantilla.SECCION.leer().getValue("icono.png"), section = "a"))
         assertEquals(432, dibujo.width); assertEquals(0xFFB3261E.toInt(), dibujo.getPixel(10, 10))
     }
