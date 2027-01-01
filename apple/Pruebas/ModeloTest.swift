@@ -37,6 +37,7 @@ private struct VersionFalsa: Tubo {
     @Test func googleVuelveConUnCodigoQueSoloValeAqui() async {
         let m = await nuevo(); var url = ""; _ = await m.entrarConGoogle(recordar: true) { url = $0; return true }; #expect(url.hasPrefix(Servidor.url + "/auth/v1/authorize?provider=google")); #expect(url.contains("code_challenge_method=s256")); #expect(!url.contains(caja.leer("google")!))
         await m.volverDeGoogle("icegloo://login?error=access_denied"); #expect(m.avisoAcceso?.error == true && m.fase == .fuera)
+        await m.volverDeGoogle("icegloo://login?error=server_error"); #expect(m.avisoAcceso?.texto.contains("Entra con tu correo") == true)
         await m.volverDeGoogle("icegloo://login?code=abcdefgh1234"); #expect(m.fase == .dentro); #expect(s.cuerpos.contains { $0.contains("code_verifier") && $0.contains("abcdefgh1234") }); #expect(caja.leer("google") == nil)
     }
     @Test func unEnlaceDeLaStoreEsperaYNoTocaElAcceso() async { let m = await nuevo(); await m.recibir("icegloo://app?id=0b4580a5-cb35-4287-ba5a-4c85a69e3a13"); #expect(m.ficha == "0b4580a5-cb35-4287-ba5a-4c85a69e3a13" && m.avisoAcceso == nil); await m.recibir("icegloo://login?code=abcdefgh1234"); #expect(m.avisoAcceso?.error == true && m.fase == .fuera) }

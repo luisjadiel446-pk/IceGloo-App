@@ -45,6 +45,8 @@ public sealed partial class Marco : Grid
         if (puesto is not { IsLoaded: true } || m.Secciones?.Tienda != t) return;
         if (t.Todas.Any(p => p.Id == id)) Pantallas.AbrirFicha(t, id); else if (t.Lista) t.Fallo("Esa publicación ya no está en la Store.");
     }
+    /// <summary>Quien entra después empieza en Inicio, no donde lo dejó la cuenta anterior.</summary>
+    public static void DesdeElPrincipio() { actual = Ruta.Inicio; puesto = null; }
     public static void Ir(Ruta r) { if (puesto is { } p && (r != Ruta.Admin || p.m.Cuenta?.Admin == true)) { if (actual == r && p.hueco.Children.Count > 0) return; actual = r; p.ruta.V = r; p.Mostrar(); } }
     public static void AbrirProyecto(string id) { if (de?.Secciones is not { } s) return; Ir(Ruta.Studio); _ = s.Taller.Abrir(id); }
     public static void AbrirExtension(Agregado e) { if (de is { } m) _ = VentanaExtension.Abrir(m, e.Id); }

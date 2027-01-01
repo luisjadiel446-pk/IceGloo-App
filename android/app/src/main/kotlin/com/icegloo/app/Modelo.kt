@@ -220,7 +220,7 @@ open class Modelo(app: Application) : AndroidViewModel(app), AccionesCuenta {
     fun volverDeGoogle(enlace: String?) {
         if (fase == Fase.DENTRO) return
         val codigo = codigoDeEnlace(enlace)
-        if (codigo == null) { avisoAcceso = mal("No se completó el acceso con Google."); return }
+        if (codigo == null) { avisoAcceso = mal(if (enlace?.contains("error=server_error") == true) "El acceso con Google no funciona ahora. Entra con tu correo; si nunca pusiste contraseña, créala con «¿La olvidaste?»." else "No se completó el acceso con Google."); return }
         avisoAcceso = Aviso("Comprobando tu acceso…")
         viewModelScope.launch {
             try { nube.terminarGoogle(codigo) } catch (e: CancellationException) { throw e } catch (e: Exception) { avisoAcceso = mal("Ese acceso ya no es válido. Vuelve a intentarlo.") }

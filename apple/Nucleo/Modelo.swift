@@ -163,7 +163,7 @@ struct Cuenta: Codable, Equatable {
     /// Vuelta del navegador.
     func volverDeGoogle(_ enlace: String?) async {
         if fase == .dentro { return }
-        guard let codigo = Logica.codigoDeEnlace(enlace) else { avisoAcceso = Self.mal("No se completó el acceso con Google."); return }
+        guard let codigo = Logica.codigoDeEnlace(enlace) else { avisoAcceso = Self.mal(enlace?.contains("error=server_error") == true ? "El acceso con Google no funciona ahora. Entra con tu correo; si nunca pusiste contraseña, créala con «¿La olvidaste?»." : "No se completó el acceso con Google."); return }
         avisoAcceso = Aviso("Comprobando tu acceso…")
         do { try await sb.terminarGoogle(codigo) } catch { avisoAcceso = Self.mal(error is Desconectado ? Self.explicar(error) : "Ese acceso ya no es válido. Vuelve a intentarlo.") }
     }

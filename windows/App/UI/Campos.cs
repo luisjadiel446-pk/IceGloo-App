@@ -146,7 +146,7 @@ public static partial class Piezas
         var g = new Grid(); var hecho = false;
         void Mirar() { if (hecho) return; if (listo()) { hecho = true; g.Children.Clear(); g.Children.Add(crear()); } else if (g.Children.Count == 0 && mientras?.Invoke() is { } m) g.Children.Add(m); }
         Mirar(); if (hecho) return g;
-        void Cambio() => g.DispatcherQueue.TryEnqueue(Mirar);
+        void Cambio() => g.DispatcherQueue.Luego(Mirar);
         g.Loaded += (_, _) => { o.Cambio -= Cambio; o.Cambio += Cambio; Mirar(); }; g.Unloaded += (_, _) => o.Cambio -= Cambio;
         return g;
     }
@@ -187,7 +187,7 @@ public sealed partial class Zona : Grid
     }
     long Ahora => miradas.Sum(m => (long)m.Veces);
     // Muchos cambios seguidos se dibujan una sola vez.
-    void AlCambiar() { if (pendiente) return; pendiente = true; if (!DispatcherQueue.TryEnqueue(() => { pendiente = false; if (IsLoaded) Pintar(); })) pendiente = false; }
+    void AlCambiar() { if (pendiente) return; pendiente = true; if (!this.DispatcherQueue.Luego(() => { pendiente = false; if (IsLoaded) Pintar(); })) pendiente = false; }
     public void Pintar()
     {
         if (sucia) return; sucia = true; vista = Ahora;

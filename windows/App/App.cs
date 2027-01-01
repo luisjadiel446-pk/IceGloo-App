@@ -34,7 +34,7 @@ public static partial class Programa
         WinRT.ComWrappersSupport.InitializeComWrappers();
         Application.Start(inicio =>
         {
-            SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
+            SynchronizationContext.SetSynchronizationContext(new Contexto(DispatcherQueue.GetForCurrentThread()));
             _ = new App(args, orden);
         });
         return App.Salida;
@@ -83,13 +83,21 @@ public sealed partial class App : Application, IXamlMetadataProvider
         void AbrirSola() { if (sola == null || m.Fase == Fase.Cargando) return; if (m.Fase != Fase.Dentro) { Ventana.AlFrente(); return; } var id = sola; sola = null; _ = VentanaExtension.Abrir(m, id); }
         void Hacer(string t) { if (t.StartsWith(Programa.Aparte) && Guid.TryParse(t[Programa.Aparte.Length..], out var id)) { sola = id.ToString(); AbrirSola(); } else { Ventana.AlFrente(); if (t != "") { _ = m.Recibir(t); Marco.VerFicha(); } } }
         var aparte = orden.StartsWith(Programa.Aparte); m.SoloExtension = aparte; Ventana.Abrir(m, ajustes, oculta: aparte);
-        m.Cambio += () => Ventana.W.DispatcherQueue.TryEnqueue(() => { AbrirSola(); if (m.Fase is Fase.Fuera or Fase.Codigo) VentanaExtension.CerrarTodas(); });
+        m.Cambio += () => Ventana.W.DispatcherQueue.Luego(() => { AbrirSola(); if (m.Fase is Fase.Fuera or Fase.Codigo) VentanaExtension.CerrarTodas(); });
         Equipo.RegistrarEnlace(soloSiFalta: true); _ = m.Empezar(); if (orden != "") Hacer(orden);
         async Task Versiones() { while (true) { await m.MirarVersion(Equipo.Nombre); if (m.VersionNueva is { } v) AvisoDeVersion.YaVista(v); await Task.Delay(TimeSpan.FromHours(6)); } }
-        _ = Versiones(); AvisoDeVersion.Programar();
-        _ = Programa.Escuchar(t => Ventana.W.DispatcherQueue.TryEnqueue(() => Hacer(t)));
+        _ = Versiones(); AvisoDeVersion.Programar(); EnEscritorio.RenovarAnclado();
+        _ = Programa.Escuchar(t => Ventana.W.DispatcherQueue.Luego(() => Hacer(t)));
 #endif
     }
+}
+
+/// <summary>Por donde siguen las tareas al volver a la ventana. Un fallo aquí se apunta: si no, Windows cierra la app de golpe.</summary>
+public sealed partial class Contexto(DispatcherQueue cola) : SynchronizationContext
+{
+    public override void Post(SendOrPostCallback d, object? estado) => cola.TryEnqueue(() => { SetSynchronizationContext(this); Ventana.Seguro(() => d(estado)); });
+    public override void Send(SendOrPostCallback d, object? estado) => throw new NotSupportedException();
+    public override SynchronizationContext CreateCopy() => new Contexto(cola);
 }
 
 /// <summary>La ventana: tamaño, barra de título y qué pantalla toca.</summary>
@@ -115,7 +123,7 @@ public static partial class Ventana
 
     public static void Abrir(Modelo m, IRecuerdo ajustes, SizeInt32? tamano = null, bool oculta = false)
     {
-        M = m; W = new Window { Title = "IceGloo", ExtendsContentIntoTitleBar = true }; var a = W.AppWindow; a.SetIcon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "icono.ico"));
+        M = m; W = new Window { Title = "IceGloo", ExtendsContentIntoTitleBar = true }; var a = W.AppWindow; a.SetIcon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "iceberg.ico"));
         a.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall; var escala = GetDpiForWindow(Mango) / 96.0;
         if (a.Presenter is OverlappedPresenter o) { o.PreferredMinimumWidth = (int)(760 * escala); o.PreferredMinimumHeight = (int)(560 * escala); }
         Colocar(ajustes.Leer("ventana"), escala, tamano);
@@ -139,9 +147,9 @@ public static partial class Ventana
             var suyo = m.Fase == Fase.Dentro ? x?.Aspecto : null; if (m.Apariencia == tema && ReferenceEquals(suyo, aspecto)) { Decidir(); return; }
             tema = m.Apariencia; aspecto = suyo; Tema.Poner(tema, aspecto); Montar();
         }
-        void Pronto() => W.DispatcherQueue.TryEnqueue(AlDia);
+        void Pronto() => W.DispatcherQueue.Luego(AlDia);
         m.Cambio += Pronto;
-        CambiaElSistema += () => W.DispatcherQueue.TryEnqueue(() => { if (m.Apariencia == Apariencia.Sistema && SistemaOscuro != C.Oscuro) { Tema.Poner(m.Apariencia, aspecto); Montar(); } });
+        CambiaElSistema += () => W.DispatcherQueue.Luego(() => { if (m.Apariencia == Apariencia.Sistema && SistemaOscuro != C.Oscuro) { Tema.Poner(m.Apariencia, aspecto); Montar(); } });
         Ventana.oculta = oculta; if (!oculta) W.Activate();
     }
     static void Colocar(string? guardada, double escala, SizeInt32? tamano)
@@ -173,7 +181,7 @@ public static partial class Ventana
     static void Decidir()
     {
         if (M.Fase == puesta) return;
-        puesta = M.Fase; Capas.CerrarTodas(); pantalla.Children.Clear();
+        puesta = M.Fase; if (puesta is Fase.Fuera or Fase.Codigo) Marco.DesdeElPrincipio(); Capas.CerrarTodas(); pantalla.Children.Clear();
         pantalla.Children.Add(M.Fase switch { Fase.Dentro => new Marco(M), Fase.Fuera => Acceso.Entrada(M), Fase.Codigo => Acceso.PideCodigo(M), Fase.SinRed => Acceso.SinRed(M), _ => Acceso.Cargando() });
     }
     /// <summary>La parte de la que se tira para mover la ventana. null vuelve a la de la pantalla.</summary>
@@ -186,6 +194,9 @@ public static partial class Ventana
         Delante(W);
     }
     public static void Delante(Window w) { var h = WinRT.Interop.WindowNative.GetWindowHandle(w); if (w.AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized }) ShowWindow(h, 9); w.Activate(); SetForegroundWindow(h); }
+    /// <summary>Lo deja para el siguiente momento libre de la ventana. Siempre por aquí: Windows cierra la app si falla algo puesto directamente en su cola.</summary>
+    public static bool Luego(this DispatcherQueue cola, Action hacer) => cola.TryEnqueue(() => Seguro(hacer));
+    public static void Seguro(Action hacer) { try { hacer(); } catch (Exception e) when (e is not OutOfMemoryException) { Equipo.Apuntar(e); Avisar(); } }
     /// <summary>Algo ha fallado donde no debía: se apunta y la app sigue.</summary>
     public static void Avisar() { if (M?.Secciones is { } s) s.Taller.Fallo("Algo no ha ido bien. Si se repite, cierra la app y vuelve a abrirla."); }
 }

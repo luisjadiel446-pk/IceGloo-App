@@ -36,16 +36,19 @@ static class Capturas
         {
             servidor.Persona = "cuenta" + ++vuelta; servidor.Admin = vuelta % 2 == 0; servidor.Tarda = tarda; await Hasta(() => Buscar<PasswordBox>().Any()); Buscar<TextBox>().First().Text = "ana@correo.com"; var c = Buscar<PasswordBox>().First(); c.Password = "x"; c.Focus(FocusState.Keyboard); await Pausa(80);
             Paso($"       entra {servidor.Persona}, tarda {tarda}"); Buscar<Button>().First(b => AutomationProperties.GetName(b) == "Entrar a mi espacio").Focus(FocusState.Keyboard); Pulsar("Entrar a mi espacio");
+            // Ajustes, abierta antes de que lleguen los datos de la cuenta.
+            if (tarda > 0) { await Hasta(() => m.Fase == Fase.Dentro); await Pausa(30); Marco.Ir(Ruta.Ajustes); Paso("       Ajustes, " + (m.Cuenta == null ? "sin la cuenta todavía" : "con la cuenta")); }
             await Hasta(() => m.Resumen != null && m.Cuenta != null); await Pausa(tarda * 4 + 500);
         }
         await Entrar(0);
-        foreach (var tarda in new[] { 60, 0, 250 })
+        foreach (var tarda in new[] { 0, 60, 250 })
             foreach (var ruta in new[] { Ruta.Ajustes, Ruta.Inicio, Ruta.Studio, Ruta.Termux, Ruta.Chat, Ruta.Ajustes })
             {
                 Marco.Ir(ruta); await Pausa(ruta == Ruta.Studio ? 2500 : 300 + tarda * 2); Paso($"       sale desde {ruta}"); if (ruta == Ruta.Ajustes) Pulsar("Cerrar sesión"); else _ = m.Salir();
                 await Hasta(() => m.Fase == Fase.Fuera); await Pausa(ruta == Ruta.Studio ? 1500 : 250); await Entrar(tarda);
                 Bien(m.Fase == Fase.Dentro && m.Cuenta?.Perfil.UserId == servidor.Persona, $"de {ruta} a otra cuenta (red {tarda} ms)");
             }
+        Bien(!File.Exists(Path.Combine(Equipo.Datos, "fallos.txt")), "sin fallos apuntados"); Ventana.W.DispatcherQueue.Luego(() => throw new InvalidOperationException("a propósito")); await Pausa(300); Bien(true, "un fallo inesperado no cierra la app");
         await Foto("50-otra-cuenta");
     }
     static async Task Recorrer()

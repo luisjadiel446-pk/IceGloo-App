@@ -20,7 +20,7 @@ public sealed partial class Studio : Grid
     {
         this.extensiones = extensiones; this.admin = admin; this.crea = crea;
         this.t = t; editor = new Editor(t.Escribir); _ = t.Cargar(t.Lista); this.CadaTanto(5000, t.Mirar);
-        espera = DispatcherQueue.CreateTimer(); espera.Interval = TimeSpan.FromMilliseconds(700); espera.IsRepeating = false; espera.Tick += (_, _) => Refrescar();
+        espera = DispatcherQueue.CreateTimer(); espera.Interval = TimeSpan.FromMilliseconds(700); espera.IsRepeating = false; espera.Tick += (_, _) => Ventana.Seguro(Refrescar);
         var lleno = Lleno(); var vacio = new Zona(t, () => t.Abierto != null ? null : EnPagina(Columna(16, Titular("Studio", "Crea páginas y juegos desde tu PC."), AvisoLinea(t.Aviso),
             !t.Lista ? t.Cargando ? Texto("Cargando…", color: C.Suave) : Boton("Reintentar", () => _ = t.Cargar(), Tono.Borde, Iconos.Recargar).AlInicio()
             : Vacio(Iconos.Studio, "Todavía no tienes proyectos", "Empieza con una página de ejemplo lista para editar.", Boton("Crear proyecto", () => Nuevo(false, false), icono: Iconos.Nuevo, ocupado: t.Ocupado)))));
@@ -32,7 +32,7 @@ public sealed partial class Studio : Grid
             if (previa.V) { espera.Stop(); espera.Start(); }
         }
         // El editor es siempre el mismo: solo cambia de archivo. Al llegar algo del servidor no se pierde el cursor.
-        void AlCambiar() => DispatcherQueue.TryEnqueue(Poner);
+        void AlCambiar() => DispatcherQueue.Luego(Poner);
         Loaded += (_, _) => { t.Cambio -= AlCambiar; t.Cambio += AlCambiar; Poner(); Acomodar(); if (previa.V) Refrescar(); }; Unloaded += (_, _) => { t.Cambio -= AlCambiar; espera.Stop(); visor?.Cerrar(); visor = null; enVisor = null; ladoVivo.Children.Clear(); };
         SizeChanged += (_, _) => Acomodar(); previa.Cambio += () => { viva = previa.V; Acomodar(); if (previa.V) Refrescar(); };
         Atajo(VirtualKey.S, VirtualKeyModifiers.Control, () => _ = t.Guardar()); Atajo(VirtualKey.F5, VirtualKeyModifiers.None, Probar); Poner();

@@ -7,12 +7,12 @@
     <RootNamespace>IceGloo</RootNamespace>
     <AssemblyName>IceGloo</AssemblyName>
     <Version>3.0.0</Version>
-    <InformationalVersion>3.0.0 beta 9</InformationalVersion>
+    <InformationalVersion>3.0.0 beta 10</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>IceGloo</Product>
     <Company>IceGloo</Company>
     <AssemblyTitle>IceGloo</AssemblyTitle>
-    <ApplicationIcon>Assets\icono.ico</ApplicationIcon>
+    <ApplicationIcon>Assets\iceberg.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -48,6 +48,8 @@
     <Compile Include="..\Muestra\*.cs" Condition="'$(Muestra)' == 'true'" />
     <Content Include="..\..\LICENCIAS.md" Link="LICENCIAS.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Con su nombre de antes: lo usan los accesos directos de extensiones que no traen icono. -->
+    <None Include="Assets\iceberg.ico" Link="Assets\icono.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <!-- publish no copia el índice de recursos de WinUI, y sin él la app se cierra al abrir. -->
   <Target Name="CopiarIndice" AfterTargets="Publish">

@@ -12,6 +12,11 @@ $p = Start-Process $Setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NO
 Check ($p.ExitCode -eq 0) "se instala"
 Check (Test-Path $exe) "existe el programa ($([int]((Get-ChildItem $dir -Recurse | Measure-Object Length -Sum).Sum / 1MB)) MB instalado)"
 
+$sh = New-Object -ComObject WScript.Shell
+Check ($sh.CreateShortcut([Environment]::GetFolderPath("Programs") + "\IceGloo Beta.lnk").IconLocation -match "iceberg.ico") "el acceso del menú Inicio lleva el icono nuevo"
+$barra = "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"; New-Item $barra -ItemType Directory -Force | Out-Null # como si estuviera anclada desde una beta anterior
+$l = $sh.CreateShortcut("$barra\IceGloo Beta.lnk"); $l.TargetPath = $exe; $l.Save(); $l = $sh.CreateShortcut("$barra\Otro.lnk"); $l.TargetPath = "$env:WINDIR\notepad.exe"; $l.Save()
+
 $reloj = [Diagnostics.Stopwatch]::StartNew(); $primera = Start-Process $exe -PassThru
 while ($primera.MainWindowHandle -eq 0 -and $reloj.Elapsed.TotalSeconds -lt 40 -and !$primera.HasExited) { Start-Sleep -Milliseconds 50; $primera.Refresh() }
 if ($primera.HasExited -or $primera.MainWindowHandle -eq 0) { "Código de salida: $($primera.ExitCode)"; Get-ChildItem $dir -Filter *.pri | Select-Object Name, Length | Format-Table; if (Test-Path "$datos\fallos.txt") { Get-Content "$datos\fallos.txt" -Raw }; Get-WinEvent -FilterHashtable @{LogName = "Application"; Level = 2 } -MaxEvents 4 -ErrorAction SilentlyContinue | Format-List Message }
@@ -21,6 +26,10 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $img = New-Object Drawing.Bitmap $b.Width, $b.Height; [Drawing.Graphics]::FromImage($img).CopyFromScreen(0, 0, 0, 0, $b.Size); $img.Save("$Out\90-instalada.jpg", [Drawing.Imaging.ImageFormat]::Jpeg)
 $primera.Refresh(); Check (!$primera.HasExited -and $primera.MainWindowTitle -eq "IceGloo") "sigue abierta ($([int]($primera.WorkingSet64 / 1MB)) MB de memoria)"
 Fallos
+
+$l = $sh.CreateShortcut("$barra\IceGloo Beta.lnk"); Check ($l.IconLocation -match "iceberg.ico" -and $l.TargetPath -eq $exe) "lo anclado en la barra de tareas pasa al icono nuevo"
+Check ($sh.CreateShortcut("$barra\Otro.lnk").IconLocation -notmatch "iceberg") "no toca lo anclado de otros programas"
+Remove-Item "$barra\IceGloo Beta.lnk", "$barra\Otro.lnk"
 
 $segunda = Start-Process $exe -ArgumentList "icegloo://login?code=prueba12345678" -PassThru
 Check ($segunda.WaitForExit(15000)) "la segunda copia le pasa el enlace y se cierra"

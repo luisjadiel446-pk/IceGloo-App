@@ -24,7 +24,7 @@ public static class VentanaExtension
         if (m.Secciones?.Extensiones is not { } x) return;
         var raiz = new Grid { Background = B(C.Fondo), RequestedTheme = C.Oscuro ? ElementTheme.Dark : ElementTheme.Light, Children = { Girando(28).AlCentro() } };
         var w = new Window { Title = "Extensión de IceGloo", Content = raiz }; var a = w.AppWindow; abiertas[id] = (w, null); var viva = true;
-        a.SetIcon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "icono.ico")); EnEscritorio.Separar(WinRT.Interop.WindowNative.GetWindowHandle(w), id);
+        a.SetIcon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "iceberg.ico")); EnEscritorio.Separar(WinRT.Interop.WindowNative.GetWindowHandle(w), id);
         var zona = DisplayArea.GetFromWindowId(a.Id, DisplayAreaFallback.Primary).WorkArea; var escala = Ventana.Escala(w); int ancho = (int)Math.Min(1100 * escala, zona.Width * .9), alto = (int)Math.Min(760 * escala, zona.Height * .9);
         a.MoveAndResize(new(zona.X + (zona.Width - ancho) / 2, zona.Y + (zona.Height - alto) / 2, ancho, alto));
         w.Closed += (_, _) => { viva = false; abiertas[id].Vista?.Cerrar(); abiertas.Remove(id); Ventana.SalirSiNadaSeVe(); };
@@ -81,7 +81,7 @@ public static class EnEscritorio
     {
         try
         {
-            var icono = await Icono(e) ?? System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "icono.ico"); var nombre = Limpio(e.Name);
+            var icono = await Icono(e) ?? System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "iceberg.ico"); var nombre = Limpio(e.Name);
             // No se pisa el acceso directo de otro programa que se llame igual.
             if (Anotado(e.Id)?.Nombre is { } suyo && suyo != nombre) Borrar(suyo);
             if (Anotado(e.Id)?.Nombre != nombre && Sitios.Any(s => File.Exists(System.IO.Path.Combine(s, nombre + ".lnk")))) nombre += " (IceGloo)";
@@ -105,7 +105,33 @@ public static class EnEscritorio
     /// <summary>Lo llama el desinstalador.</summary>
     public static void QuitarTodos() { foreach (var id in Lista.Claves) if (Anotado(id) is { } a) Borrar(a.Nombre); }
 
+    /// <summary>Lo anclado a la barra de tareas guarda el icono que había al anclarlo: aquí pasa a ser el de ahora.</summary>
+    public static void RenovarAnclado()
+    {
+        var anclados = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"); var icono = System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "iceberg.ico"); var cambio = false;
+        try
+        {
+            if (!Directory.Exists(anclados)) return;
+            foreach (var ruta in Directory.GetFiles(anclados, "*.lnk"))
+            {
+                var o = (object)new Enlace();
+                try
+                {
+                    var l = (IShellLinkW)o; ((IPersistFile)o).Load(ruta, 2);
+                    if (!string.Equals(Leer((t, n) => l.GetPath(t, n, 0, 0)), Environment.ProcessPath, StringComparison.OrdinalIgnoreCase) || Leer((t, n) => l.GetArguments(t, n)) != "" || string.Equals(Leer((t, n) => l.GetIconLocation(t, n, out _)), icono, StringComparison.OrdinalIgnoreCase)) continue;
+                    l.SetIconLocation(icono, 0); ((IPersistFile)o).Save(ruta, true); SHChangeNotify(0x2000, 5, ruta, 0); cambio = true;
+                }
+                catch (Exception x) when (x is COMException or IOException or UnauthorizedAccessException) { /* Ese se queda como estaba. */ }
+                finally { Marshal.FinalReleaseComObject(o); }
+            }
+            if (cambio) SHChangeNotify(0x08000000, 0, null, 0);
+        }
+        catch (Exception x) when (x is IOException or UnauthorizedAccessException) { }
+    }
+    static string Leer(Action<nint, int> pedir) { const int largo = 1024; var t = Marshal.AllocCoTaskMem(largo * 2); try { Marshal.WriteInt16(t, 0); pedir(t, largo); return Marshal.PtrToStringUni(t) ?? ""; } finally { Marshal.FreeCoTaskMem(t); } }
+
     // ---- Lo que solo ofrece Windows por COM ----
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern void SHChangeNotify(int que, uint como, string? ruta, nint nada);
     static void Escribir(string ruta, Agregado e, string icono)
     {
         var o = (object)new Enlace(); var l = (IShellLinkW)o; l.SetPath(Environment.ProcessPath!); l.SetArguments("--extension " + e.Id); l.SetWorkingDirectory(AppContext.BaseDirectory); l.SetDescription(e.Name + ", extensión de IceGloo"); l.SetIconLocation(icono, 0);

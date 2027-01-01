@@ -65,14 +65,15 @@ public static partial class Pantallas
     public static FrameworkElement Ajustes(Modelo m)
     {
         _ = m.CargarSeguridad(); var borrar = new Marcha();
-        var apariencia = Bloque("Apariencia", Iconos.Luna, new Zona(m, () => Selector(["Oscuro", "Claro", "Sistema"], (int)m.Apariencia, i => m.Apariencia = (Apariencia)i)));
+        // Se crea cada vez: la misma pieza no puede estar en dos sitios, y esta sale mientras carga la cuenta y también después.
+        FrameworkElement Aspecto() => Bloque("Apariencia", Iconos.Luna, new Zona(m, () => Selector(["Oscuro", "Claro", "Sistema"], (int)m.Apariencia, i => m.Apariencia = (Apariencia)i)));
         var paginas = Bloque("Datos de las páginas", Iconos.Web, Texto("Partidas y ajustes que guardan en este equipo las páginas y juegos que abres.", Letra.Menor, C.Suave), new Zona(borrar, () => AvisoLinea(borrar.Aviso)), new Zona(borrar, () => Boton("Borrar esos datos", () => borrar.Lanzar(Visor.BorrarDatos), Tono.Borde, Iconos.Borrar, ocupado: borrar.Ocupada).AlInicio()));
         var salir = Fila(14, Texto("IceGloo " + Equipo.Nombre, Letra.Menor, C.Suave).Estira(), Boton("Cerrar sesión", () => _ = Salir(m), Tono.Peligro, Iconos.Salir));
         return EnPagina(Columna(18, Titular("Cuenta y seguridad", "Tus datos, tu acceso y el aspecto de la app."), Cuando(m, () => m.Cuenta != null, () =>
             {
-                var k = m.Cuenta!; FrameworkElement[] izq = [Perfil(m), .. k.Admin ? [] : new[] { Clave(m) }, apariencia], der = [Accesos(m), .. k.Admin ? [] : new[] { Correo(m) }, Espacio(m), paginas];
+                var k = m.Cuenta!; FrameworkElement[] izq = [Perfil(m), .. k.Admin ? [] : new[] { Clave(m) }, Aspecto()], der = [Accesos(m), .. k.Admin ? [] : new[] { Correo(m) }, Espacio(m), paginas];
                 return EnBaldosas(420, [Columna(16, izq), Columna(16, der)], 2).Con(b => b.Espacio = 16);
-            }, () => Columna(16, new Zona(m, () => m.Fallo == null ? Texto("Cargando tu cuenta…", color: C.Suave) : AvisoLinea(new(m.Fallo, true))), apariencia)), Raya(), salir));
+            }, () => Columna(16, new Zona(m, () => m.Fallo == null ? Texto("Cargando tu cuenta…", color: C.Suave) : AvisoLinea(new(m.Fallo, true))), Aspecto())), Raya(), salir));
     }
     static async Task Salir(Modelo m)
     {

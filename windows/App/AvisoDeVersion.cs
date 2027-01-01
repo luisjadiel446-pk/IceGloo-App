@@ -41,7 +41,7 @@ static class AvisoDeVersion
     {
         try
         {
-            using (var k = Registry.CurrentUser.CreateSubKey(Registro)) { k.SetValue("DisplayName", "IceGloo"); k.SetValue("IconUri", Path.Combine(AppContext.BaseDirectory, "Assets", "icono.ico")); }
+            using (var k = Registry.CurrentUser.CreateSubKey(Registro)) { k.SetValue("DisplayName", "IceGloo"); k.SetValue("IconUri", Path.Combine(AppContext.BaseDirectory, "Assets", "iceberg.ico")); }
             var x = new XmlDocument(); x.LoadXml($"""
                 <toast activationType="protocol" launch="{Actualizacion.Pagina}"><visual><binding template="ToastGeneric"><text>Nueva versión: IceGloo {SecurityElement.Escape(version)}</text><text>Se instala encima de esta. Tu cuenta y tus proyectos siguen igual.</text></binding></visual>
                 <actions><action content="Descargar" activationType="protocol" arguments="{Actualizacion.Descarga}"/><action content="Ahora no" activationType="system" arguments="dismiss"/></actions></toast>

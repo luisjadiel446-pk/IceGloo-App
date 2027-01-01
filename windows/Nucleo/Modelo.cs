@@ -180,7 +180,7 @@ public class Modelo : Observable
     public async Task VolverDeGoogle(string? enlace)
     {
         if (Fase == Fase.Dentro) return;
-        if (Logica.CodigoDeEnlace(enlace) is not { } codigo) { AvisoAcceso = Mal("No se completó el acceso con Google."); return; }
+        if (Logica.CodigoDeEnlace(enlace) is not { } codigo) { AvisoAcceso = Mal(enlace?.Contains("error=server_error") == true ? "El acceso con Google no funciona ahora. Entra con tu correo; si nunca pusiste contraseña, créala con «¿La olvidaste?»." : "No se completó el acceso con Google."); return; }
         AvisoAcceso = new("Comprobando tu acceso…");
         try { await Sb.TerminarGoogle(codigo); } catch (Exception e) { AvisoAcceso = Mal(e is HttpRequestException ? Explicar(e) : "Ese acceso ya no es válido. Vuelve a intentarlo."); }
     }

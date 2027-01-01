@@ -42,6 +42,7 @@ public class ModeloTest : ConReloj
         var m = Nuevo(); var url = ""; Espera(m.EntrarConGoogle(true, u => { url = u; return Task.FromResult(true); }));
         Assert.StartsWith(Servidor.Url + "/auth/v1/authorize?provider=google", url); Assert.Contains("code_challenge_method=s256", url); Assert.DoesNotContain(caja.Leer("google")!, url);
         Espera(m.VolverDeGoogle("icegloo://login?error=access_denied")); Assert.True(m.AvisoAcceso!.Error); Assert.Equal(Fase.Fuera, m.Fase);
+        Espera(m.VolverDeGoogle("icegloo://login?error=server_error")); Assert.Contains("Entra con tu correo", m.AvisoAcceso!.Texto);
         Espera(m.VolverDeGoogle("icegloo://login?code=abcdefgh1234")); Assert.Equal(Fase.Dentro, m.Fase); Assert.Contains(s.Cuerpos, c => c.Contains("code_verifier") && c.Contains("abcdefgh1234")); Assert.Null(caja.Leer("google"));
     }
     [Fact] public void Un_enlace_de_la_Store_espera_y_no_toca_el_acceso() { var m = Nuevo(); Espera(m.Recibir("icegloo://app?id=0b4580a5-cb35-4287-ba5a-4c85a69e3a13")); Assert.Equal("0b4580a5-cb35-4287-ba5a-4c85a69e3a13", m.Ficha); Assert.Null(m.AvisoAcceso); Espera(m.Recibir("icegloo://login?code=abcdefgh1234")); Assert.True(m.AvisoAcceso!.Error); }

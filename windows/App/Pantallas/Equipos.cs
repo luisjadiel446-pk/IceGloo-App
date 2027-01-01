@@ -23,7 +23,7 @@ public static partial class Pantallas
         var abajo = true; ScrollViewer rollo = null!;
         var zona = new Zona(de, () => mensajes() is not { } l ? Texto("Cargando…", color: C.Suave) : l.Count == 0 ? Vacio(Iconos.Chat, vacio, detalle()) : Columna(14, l)) { MaxWidth = 900, Margin = new(32, 16, 32, 8), VerticalAlignment = VerticalAlignment.Bottom };
         rollo = Desplazable(new Grid { Children = { zona } }); rollo.ViewChanged += (_, e) => { if (!e.IsIntermediate) abajo = rollo.VerticalOffset >= rollo.ScrollableHeight - 60; };
-        void Bajar() { if (abajo) rollo.DispatcherQueue.TryEnqueue(() => rollo.ChangeView(null, rollo.ScrollableHeight, null, true)); }
+        void Bajar() { if (abajo) rollo.DispatcherQueue.Luego(() => rollo.ChangeView(null, rollo.ScrollableHeight, null, true)); }
         zona.SizeChanged += (_, _) => Bajar(); rollo.SizeChanged += (_, _) => Bajar(); return rollo;
     }
     static Grid EnFilas(params (UIElement E, bool Llena)[] filas) { var g = new Grid(); foreach (var (e, llena) in filas) { g.RowDefinitions.Add(new() { Height = llena ? new(1, GridUnitType.Star) : GridLength.Auto }); Grid.SetRow((FrameworkElement)e, g.RowDefinitions.Count - 1); g.Children.Add(e); } return g; }
@@ -33,7 +33,7 @@ public static partial class Pantallas
         // Entrar o salir de un grupo cambia la pantalla entera; lo demás lo dibuja cada parte.
         var hueco = new Grid(); string? puesto = "";
         void Poner() { if (puesto == g.Abierto?.Id) return; puesto = g.Abierto?.Id; hueco.Children.Clear(); hueco.Children.Add(g.Abierto is { } x ? GrupoAbierto(g, x, parte) : ListaGrupos(g)); }
-        void AlCambiar() => hueco.DispatcherQueue.TryEnqueue(Poner); hueco.Loaded += (_, _) => { g.Cambio += AlCambiar; Poner(); }; hueco.Unloaded += (_, _) => g.Cambio -= AlCambiar; Poner(); return hueco;
+        void AlCambiar() => hueco.DispatcherQueue.Luego(Poner); hueco.Loaded += (_, _) => { g.Cambio += AlCambiar; Poner(); }; hueco.Unloaded += (_, _) => g.Cambio -= AlCambiar; Poner(); return hueco;
     }
     static FrameworkElement ListaGrupos(Grupos g)
     {
@@ -108,7 +108,7 @@ public static partial class Pantallas
         resumen = new Campo("Resumen", puesta.Summary, lineas: 4, maximo: 4000, alCambiar: toca.Tocar); hecho = new Campo("Terminado", puesta.Done, lineas: 4, maximo: 4000, alCambiar: toca.Tocar); falta = new Campo("Pendiente", puesta.Pending, lineas: 4, maximo: 4000, alCambiar: toca.Tocar);
         void Traer() { if (e.Memoria == puesta && e.Proyecto == de || e.Proyecto == de && Tocada()) return; puesta = e.Memoria; de = e.Proyecto; resumen.Valor = puesta.Summary; hecho.Valor = puesta.Done; falta.Valor = puesta.Pending; toca.Tocar(); }
         var c = Columna(14, Texto("Lo que tus IA leen al empezar para no perder el hilo.", Letra.Menor, C.Suave), resumen, hecho, falta, new Zona([toca, e], () => Boton("Guardar memoria", () => { var m = Escrita(); _ = e.GuardarMemoria(m, () => { puesta = m; toca.Tocar(); }); }, activo: Tocada(), ocupado: e.Ocupado).AlInicio()));
-        void AlCambiar() => c.DispatcherQueue.TryEnqueue(Traer); c.Loaded += (_, _) => { e.Cambio += AlCambiar; Traer(); }; c.Unloaded += (_, _) => e.Cambio -= AlCambiar; return c;
+        void AlCambiar() => c.DispatcherQueue.Luego(Traer); c.Loaded += (_, _) => { e.Cambio += AlCambiar; Traer(); }; c.Unloaded += (_, _) => e.Cambio -= AlCambiar; return c;
     }
 
     /// <summary>Proyectos Team: varias personas editan los mismos archivos.</summary>

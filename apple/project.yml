@@ -8,7 +8,7 @@ options:
 configs: { Debug: debug, Muestra: debug, Release: release }
 settings:
   base:
-    VERSION_VISIBLE: 3.0.0 beta 9
+    VERSION_VISIBLE: 3.0.0 beta 10
     MARKETING_VERSION: 3.0.0
     CURRENT_PROJECT_VERSION: 9
     SWIFT_VERSION: "5.0"

@@ -43,7 +43,7 @@ public static class Acceso
 #endif
         void Poner(Modo modo) { ultimo = modo; hueco.Children.Clear(); hueco.Children.Add(modo == Modo.Portada ? Portada(Poner) : Formulario(m, modo, Poner, () => correo, v => correo = v)); }
         Poner(m.AvisoAcceso != null && ultimo == Modo.Portada ? Modo.Entrar : ultimo);
-        void AlCambiar() => hueco.DispatcherQueue.TryEnqueue(() => { if (m.AvisoAcceso != null && ultimo == Modo.Portada) Poner(Modo.Entrar); });
+        void AlCambiar() => hueco.DispatcherQueue.Luego(() => { if (m.AvisoAcceso != null && ultimo == Modo.Portada) Poner(Modo.Entrar); });
         hueco.Loaded += (_, _) => m.Cambio += AlCambiar; hueco.Unloaded += (_, _) => m.Cambio -= AlCambiar;
         return hueco;
     }

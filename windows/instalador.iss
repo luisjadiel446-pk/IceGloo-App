@@ -3,7 +3,7 @@
 [Setup]
 AppId={{B7C1F3C2-6F1D-4B7E-9A34-3A00E1CE6100}
 AppName=IceGloo Beta
-AppVersion=3.0.0 beta 9
+AppVersion=3.0.0 beta 10
 AppPublisher=IceGloo
 AppPublisherURL=https://luisjadiel446-pk.github.io/icegGoo/
 VersionInfoVersion=3.0.0
@@ -17,12 +17,14 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 OutputDir=salida
 OutputBaseFilename=IceGloo-Beta-Setup
-SetupIconFile=App\Assets\icono.ico
+SetupIconFile=App\Assets\iceberg.ico
 UninstallDisplayIcon={app}\IceGloo.exe
 WizardStyle=modern
 Compression=lzma2/max
 SolidCompression=yes
 CloseApplications=yes
+; Al terminar, Windows vuelve a leer los iconos.
+ChangesAssociations=yes
 
 [Languages]
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
@@ -39,11 +41,13 @@ Source: "salida\app\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 Source: "salida\MicrosoftEdgeWebview2Setup.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall; Check: NeedsWebView2
 
 [Icons]
-Name: "{autoprograms}\IceGloo Beta"; Filename: "{app}\IceGloo.exe"
-Name: "{autodesktop}\IceGloo Beta"; Filename: "{app}\IceGloo.exe"; Tasks: escritorio
+; El icono va por su archivo: Windows recuerda el dibujo del programa por su ruta y seguiría enseñando el viejo.
+Name: "{autoprograms}\IceGloo Beta"; Filename: "{app}\IceGloo.exe"; IconFilename: "{app}\Assets\iceberg.ico"
+Name: "{autodesktop}\IceGloo Beta"; Filename: "{app}\IceGloo.exe"; IconFilename: "{app}\Assets\iceberg.ico"; Tasks: escritorio
 
 [Run]
 Filename: "{tmp}\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "Instalando Microsoft Edge WebView2…"; Check: NeedsWebView2
+Filename: "{sys}\ie4uinit.exe"; Parameters: "-show"; Flags: runhidden skipifdoesntexist
 Filename: "{app}\IceGloo.exe"; Description: "{cm:LaunchProgram,IceGloo Beta}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]

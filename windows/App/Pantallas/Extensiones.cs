@@ -29,7 +29,7 @@ public static partial class Pantallas
                 g.Children.Add(Tarjeta(Columna(0, Fila(10, IconoExtension(e, 24), Texto(e.Name, Letra.Menor, C.Suave, 1).Estira()).Margen(14, 10, 14, 8), hueco), relleno: 0));
             }
         }
-        void Cambio() => g.DispatcherQueue.TryEnqueue(() => { if (g.IsLoaded) Poner(); });
+        void Cambio() => g.DispatcherQueue.Luego(() => { if (g.IsLoaded) Poner(); });
         g.Loaded += (_, _) => { x.Cambio -= Cambio; x.Cambio += Cambio; Poner(); }; g.Unloaded += (_, _) => { x.Cambio -= Cambio; Limpiar(); puestos = null; };
         return g;
     }
