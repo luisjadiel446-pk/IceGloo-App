@@ -1,7 +1,7 @@
 name: Publicar versión
 
 # Publica para todo el mundo los archivos de compilaciones de main que ya pasaron sus pruebas.
-# Una versión nueva necesita las tres. Con la etiqueta de una ya publicada, añade lo que le falte.
+# Una versión nueva necesita Android y Windows. Si falta la de Apple, la página sigue dando la última que haya. Con la etiqueta de una ya publicada, añade lo que le falte.
 on:
   workflow_dispatch:
     inputs:
@@ -52,7 +52,7 @@ jobs:
             # Sin --clobber: un archivo ya publicado no se cambia nunca.
             gh release upload "$ETIQUETA" salen/*
           else
-            [ -n "$ANDROID" ] && [ -n "$WINDOWS" ] && [ -n "$APPLE" ] || { echo "Una versión nueva necesita las tres compilaciones"; exit 1; }
+            [ -n "$ANDROID" ] && [ -n "$WINDOWS" ] || { echo "Una versión nueva necesita al menos Android y Windows"; exit 1; }
             commit=$(gh api "repos/$GH_REPO/actions/runs/$ANDROID" --jq .head_sha)
             gh release create "$ETIQUETA" salen/* --target "$commit" --title "$TITULO" --latest \
               --notes "Descarga e instrucciones: https://luisjadiel446-pk.github.io/icegGoo/descargar.html"
