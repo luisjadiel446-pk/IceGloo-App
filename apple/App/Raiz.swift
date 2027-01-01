@@ -79,7 +79,8 @@ enum Ruta: String, CaseIterable, Identifiable {
 @MainActor @Observable final class Mando {
     let modelo: Modelo
     private(set) var camino: [Ruta] = [.inicio]
-    var buscando = false, avisos = false
+    var buscando = false
+    var avisos = false
     /// Una extensión pedida desde su icono, hasta que se pueda abrir.
     private var pendiente: String?
     init(_ m: Modelo) { modelo = m }
