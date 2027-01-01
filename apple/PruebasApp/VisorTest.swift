@@ -40,7 +40,9 @@ import XCTest
         abrir("<script>const i=new Image();i.onload=()=>IceGloo.datos.guardar('fin','si');i.onerror=()=>IceGloo.datos.guardar('fin','no');i.src='https://github.githubassets.com/favicons/favicon.png'</script>", real([])); let r = await fin(); XCTAssertEqual(r, "no")
     }
     func testRegistrarseNecesitaPermiso() async {
-        let p = real(["perfil"]); abrir("<script>IceGloo.entrar().then(r=>IceGloo.datos.guardar('fin','dentro '+r.id),()=>IceGloo.datos.guardar('fin','no'))</script>", p); try? await Task.sleep(nanoseconds: 300_000_000)
+        let p = real(["perfil"]); abrir("<script>IceGloo.entrar().then(r=>IceGloo.datos.guardar('fin','dentro '+r.id),()=>IceGloo.datos.guardar('fin','no'))</script>", p); 
+        // La ventana pone la pregunta de verdad al aparecer: se contesta «no» justo después.
+        while web("prueba")?.window == nil { try? await Task.sleep(nanoseconds: 10_000_000) }; await Task.yield()
         p.preguntar = { _ in false }; let r = await fin(); XCTAssertEqual(r, "no"); XCTAssertNil(falsa.registrado)
     }
     func testBibliotecasConYSinConexion() async {
