@@ -39,7 +39,7 @@ static class Capturas
             await Hasta(() => m.Resumen != null && m.Cuenta != null); await Pausa(tarda * 4 + 500);
         }
         await Entrar(0);
-        foreach (var tarda in new[] { 0, 60, 250 })
+        foreach (var tarda in new[] { 60, 0, 250 })
             foreach (var ruta in new[] { Ruta.Ajustes, Ruta.Inicio, Ruta.Studio, Ruta.Termux, Ruta.Chat, Ruta.Ajustes })
             {
                 Marco.Ir(ruta); await Pausa(ruta == Ruta.Studio ? 2500 : 300 + tarda * 2); Paso($"       sale desde {ruta}"); if (ruta == Ruta.Ajustes) Pulsar("Cerrar sesión"); else _ = m.Salir();

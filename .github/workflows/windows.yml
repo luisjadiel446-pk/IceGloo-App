@@ -59,12 +59,17 @@ jobs:
         run: dotnet build windows/App -c Release -p:Muestra=true -o windows/salida/muestra -v q --nologo
       - name: Cambiar de cuenta
         run: |
+          $k = "HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\IceGloo.exe"; $v = "$env:RUNNER_TEMP\volcados"; New-Item $k -Force | Out-Null; New-ItemProperty $k DumpFolder -Value $v | Out-Null; New-ItemProperty $k DumpType -Value 2 -PropertyType DWord | Out-Null
           $d = "$env:RUNNER_TEMP\cuentas"; $p = Start-Process windows/salida/muestra/IceGloo.exe -ArgumentList $d, "cuentas" -PassThru
           if (!$p.WaitForExit(240000)) { $p.Kill() }
           Get-Content "$d/pasos.txt" -ErrorAction SilentlyContinue; "Salida: $($p.ExitCode)"
-          if ($p.ExitCode -ne 0) { Get-Content "$d/resultado.txt" -ErrorAction SilentlyContinue | Select-Object -Last 12; Get-Content "$env:LOCALAPPDATA/IceGloo*/fallos.txt" -ErrorAction SilentlyContinue; Start-Sleep 5; Get-WinEvent -FilterHashtable @{LogName = "Application"; Level = 2 } -MaxEvents 4 -ErrorAction SilentlyContinue | Format-List Message; exit 1 }
+          if ($p.ExitCode -ne 0) {
+            Get-Content "$d/resultado.txt" -ErrorAction SilentlyContinue | Select-Object -Last 12; Get-ChildItem "$env:LOCALAPPDATA" -Recurse -Filter fallos.txt -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName; Get-Content $_ }
+            Start-Sleep 8; $cdb = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"; "cdb: $(Test-Path $cdb)"; $env:_NT_SYMBOL_PATH = "srv*$env:RUNNER_TEMP\simbolos*https://msdl.microsoft.com/download/symbols"
+            Get-ChildItem $v -ErrorAction SilentlyContinue | Select-Object -First 1 | ForEach-Object { & $cdb -z $_.FullName -c ".lines -d; !analyze -v; .ecxr; kn 60; !pde.dse; ~0s; kn 80; q" | Select-Object -First 420 }
+            exit 1
+          }
       - name: Recorrer todas las pantallas
-        if: always()
         run: |
           # La pantalla del servidor es de 1024 × 768 y la app se diseña para una normal.
           Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction SilentlyContinue
