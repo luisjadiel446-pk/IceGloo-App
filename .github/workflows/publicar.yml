@@ -54,6 +54,8 @@ jobs:
           else
             [ -n "$ANDROID" ] && [ -n "$WINDOWS" ] || { echo "Una versión nueva necesita al menos Android y Windows"; exit 1; }
             commit=$(gh api "repos/$GH_REPO/actions/runs/$ANDROID" --jq .head_sha)
+            # GitHub no deja crear una versión sobre un commit con otros flujos. Si desde la compilación solo han cambiado los flujos, vale el de ahora.
+            [ "$(gh api "repos/$GH_REPO/compare/$commit...$GITHUB_SHA" --jq '[.files[].filename | select(startswith(".github/") | not)] | length')" = 0 ] && commit=$GITHUB_SHA
             gh release create "$ETIQUETA" salen/* --target "$commit" --title "$TITULO" --latest \
               --notes "Descarga e instrucciones: https://luisjadiel446-pk.github.io/icegGoo/descargar.html"
           fi
