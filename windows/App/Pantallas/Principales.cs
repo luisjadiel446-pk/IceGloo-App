@@ -124,7 +124,7 @@ public static partial class Pantallas
         var pie = new Border { Child = codigo }; void Ver() => pie.Visibility = Pide() ? Visibility.Visible : Visibility.Collapsed; Ver(); foreach (var o in new Observable[] { alta, quitando }) o.Cambio += Ver;
         pie.Loaded += (_, _) => m.Cambio += Ver; pie.Unloaded += (_, _) => m.Cambio -= Ver;
         return Columna(12, new Zona([m, tarea, alta, quitando], () => Interruptor(Activa(), "Verificación en dos pasos", m.Cuenta?.DosPasos switch { null => "Comprobando…", true => "Activa con una app de autenticación", _ => "Pide un código además de tu acceso" }, _ => Tocar(), m.Cuenta?.DosPasos != null && !tarea.Ocupada)),
-            new Zona(m, () => Activa() ? Texto("De momento solo se pide en la app; la web todavía no lo exige.", Letra.Menor, C.Suave) : null), new Zona(tarea, () => AvisoLinea(tarea.Aviso)),
+            new Zona(m, () => Activa() ? Texto("Se pide al entrar en la app y en la página donde das permiso a una IA.", Letra.Menor, C.Suave) : null), new Zona(tarea, () => AvisoLinea(tarea.Aviso)),
             new Zona([m, alta], () => alta.V is not { } a || Activa() ? null : Columna(12, Qr(a.Enlace).AlCentro(), Codigo(string.Join(' ', a.Secreto.Chunk(4).Select(x => new string(x)))))), pie,
             new Zona([m, tarea, alta, quitando], () => !Pide() ? null : Boton(Activa() ? "Quitar la verificación" : "Activar", () => { var a = alta.V; tarea.Lanzar(() => Activa() ? m.QuitarDosPasos(Cifras()) : m.ActivarDosPasos(a!, Cifras()), () => { alta.V = null; quitando.V = false; codigo.Valor = ""; }); }, Activa() ? Tono.Peligro : Tono.Principal, activo: Cifras().Length == 6, ocupado: tarea.Ocupada).AlInicio()));
     }

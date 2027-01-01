@@ -20,6 +20,12 @@ public class LogicaTest
         Assert.Equal("abc-123_XYZ", CodigoDeEnlace("icegloo://login/?code=abc-123_XYZ")); // Windows puede añadir la barra
         Assert.All([null, "", "icegloo://login", "icegloo://otro?code=abcdefgh", "https://login?code=abcdefgh", "icegloo://login?code=corto", "icegloo://login?code=<script>", "icegloo://login?error=access_denied", "no es % un enlace"], malo => Assert.Null(CodigoDeEnlace(malo)));
     }
+    [Fact] public void Enlace_compartido_de_la_Store()
+    {
+        const string id = "0b4580a5-cb35-4287-ba5a-4c85a69e3a13";
+        Assert.Equal(id, FichaDeEnlace("icegloo://app?id=" + id)); Assert.Equal(id, FichaDeEnlace("icegloo://app/?id=" + id.ToUpperInvariant())); // Windows puede añadir la barra
+        Assert.All([null, "", "icegloo://app", "icegloo://app?id=1", "icegloo://login?id=" + id, "https://app?id=" + id, $"icegloo://app?id={id}&x=1", $"icegloo://app?id={id}\n"], malo => Assert.Null(FichaDeEnlace(malo)));
+    }
     [Fact] public void Errores_comprensibles()
     {
         Assert.Contains("Revisa el correo", MensajeError("Invalid login credentials", 400, Accion.Entrar)); Assert.Contains("Confirma tu correo", MensajeError("Email not confirmed", 400, Accion.Entrar));

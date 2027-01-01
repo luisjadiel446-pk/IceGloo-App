@@ -71,8 +71,8 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); recibir(intent) }
 
     private fun recibir(intent: Intent?) {
-        // Al reabrir desde «recientes», Android repite el último enlace: su código ya se usó.
-        if (intent?.data?.scheme == "icegloo" && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) modelo.volverDeGoogle(intent.dataString)
+        // Al reabrir desde «recientes», Android repite el último enlace, que ya se usó.
+        if (intent?.data?.scheme == "icegloo" && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) modelo.recibir(intent.dataString)
     }
 }
 
@@ -97,6 +97,7 @@ private fun Dentro(modelo: Modelo) {
     val abrirExtension = { e: Agregado -> buscando = false; ExtensionActivity.abrir(contexto, e) }
     modelo.secciones?.extensiones?.let { x -> LaunchedEffect(x.todas, x.puestas) { if (x.lista) Accesos.alDia(contexto, x) } }
     BackHandler(camino.size > 1) { camino = camino.dropLast(1) }
+    LaunchedEffect(modelo.ficha) { if (modelo.ficha != null) { pagina = null; ir(Ruta.STORE) } }
     LaunchedEffect(ruta) { if (ruta == Ruta.AJUSTES) modelo.cargarSeguridad() }
     Armazon(ruta, modelo.cuenta, modelo.resumen?.let { it.comandos.isNotEmpty() || it.invitaciones > 0 } == true, { camino = camino.dropLast(1) }, { buscando = true }, { avisos = true }, ir) {
         val s = modelo.secciones
@@ -108,7 +109,7 @@ private fun Dentro(modelo: Modelo) {
             Ruta.NOVEDADES -> NovedadesPantalla()
             else -> if (s != null) when (it) {
                 Ruta.STUDIO -> Studio(s.taller, s.extensiones, admin, crea, { pagina = it }) { ir(Ruta.COLABORAR) }
-                Ruta.STORE -> Store(s.tienda, s.extensiones, admin, { pagina = it }, abrirExtension)
+                Ruta.STORE -> Store(s.tienda, s.extensiones, admin, { pagina = it }, modelo.ficha, { modelo.ficha = null }, abrirExtension)
                 Ruta.EXTENSIONES -> ExtensionesPantalla(s.extensiones, admin, crea, abrirProyecto, abrirExtension) { ir(Ruta.STORE) }
                 Ruta.BIBLIOTECA -> BibliotecaPantalla(s.biblioteca, { pagina = it }, abrirProyecto, { ir(Ruta.STORE) })
                 Ruta.GRUPOS -> GruposPantalla(s.grupos, abrirProyecto)

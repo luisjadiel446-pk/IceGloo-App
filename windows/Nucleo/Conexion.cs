@@ -8,11 +8,12 @@ using System.Text.Json.Serialization;
 
 namespace IceGloo;
 
-/// <summary>Dirección y clave pública del servidor, las mismas que usa la web. Los permisos los aplica la base de datos.</summary>
+/// <summary>Dirección y clave pública del servidor, las mismas que usa Android. Los permisos los aplica la base de datos.</summary>
 public static class Servidor
 {
     public const string Url = "https://uwqmmnlxapcxejtnnhzs.supabase.co";
     public const string Clave = "sb_publishable_4kSjmVRyLvesfJo_gkLVtQ_Dy0dbG72";
+    /// <summary>Página que devuelve de Google, abre los enlaces de los correos y enseña las fichas compartidas.</summary>
     public const string Web = "https://luisjadiel446-pk.github.io/icegGoo/";
     public const string Mcp = "https://ptwlwzbhjwdrreeyiisu.supabase.co/functions/v1/mcp";
     /// <summary>La dirección que se pega en Claude, ChatGPT y las demás para usar IceGloo desde ellas.</summary>
@@ -212,7 +213,7 @@ public sealed class Conexion : IDisposable
         guardado.Poner("google", null);
         Poner(Nueva(await Entrada("token?grant_type=pkce", new { auth_code = codigo, code_verifier = secreto })), EstadoSesion.Dentro);
     }
-    // Los correos se abren en cualquier dispositivo: su enlace vuelve a la web y no depende de esta app.
+    // Los correos se abren en cualquier dispositivo: su enlace vuelve a esa página y no depende de esta app.
     static string VueltaWeb => "?redirect_to=" + Uri.EscapeDataString(Servidor.Web);
     public Task Registrar(string correo, string clave, string usuario) => Entrada("signup" + VueltaWeb, new { email = correo, password = clave, data = new { username = usuario } });
     public Task Recuperar(string correo) => Entrada("recover" + VueltaWeb, new { email = correo });

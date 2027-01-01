@@ -36,6 +36,7 @@ public class ModeloTest : ConReloj
         Espera(m.VolverDeGoogle("icegloo://login?error=access_denied")); Assert.True(m.AvisoAcceso!.Error); Assert.Equal(Fase.Fuera, m.Fase);
         Espera(m.VolverDeGoogle("icegloo://login?code=abcdefgh1234")); Assert.Equal(Fase.Dentro, m.Fase); Assert.Contains(s.Cuerpos, c => c.Contains("code_verifier") && c.Contains("abcdefgh1234")); Assert.Null(caja.Leer("google"));
     }
+    [Fact] public void Un_enlace_de_la_Store_espera_y_no_toca_el_acceso() { var m = Nuevo(); Espera(m.Recibir("icegloo://app?id=0b4580a5-cb35-4287-ba5a-4c85a69e3a13")); Assert.Equal("0b4580a5-cb35-4287-ba5a-4c85a69e3a13", m.Ficha); Assert.Null(m.AvisoAcceso); Espera(m.Recibir("icegloo://login?code=abcdefgh1234")); Assert.True(m.AvisoAcceso!.Error); }
     [Fact] public void Un_codigo_que_no_se_pidio_aqui_no_entra() { var m = Nuevo(); Espera(m.VolverDeGoogle("icegloo://login?code=abcdefgh1234")); Assert.True(m.AvisoAcceso!.Error); Assert.Equal(Fase.Fuera, m.Fase); }
     [Fact] public void Salir_borra_todo_aunque_no_haya_red() { var m = Dentro(); s.SinRed = true; Espera(m.Salir()); Assert.Equal(Fase.Fuera, m.Fase); Assert.Null(caja.Leer("sesion")); Assert.Null(m.Cuenta); Assert.Null(m.Secciones); }
     [Fact] public void Cambiar_la_clave_comprueba_antes_la_actual()

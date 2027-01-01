@@ -18,12 +18,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Vuelta del navegador al entrar con Google: icegloo://login?code=… -->
+            <!-- Vuelta del navegador al entrar con Google: icegloo://login?code=…, y fichas compartidas de la Store: icegloo://app?id=… -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="icegloo" android:host="login" />
+                <data android:scheme="icegloo" android:host="app" />
             </intent-filter>
         </activity>
         <!-- Una extensión pesada, cada una en su propia tarea. Su icono lo abre el sistema en nombre de la app: no hace falta exportarla. -->

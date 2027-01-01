@@ -34,7 +34,16 @@ public sealed partial class Marco : Grid
         var fondo = Fondo(.85, 0, centro); SetColumn(fondo, 1); Children.Add(fondo);
         SizeChanged += (_, e) => { estrecho.V = e.NewSize.Width < 980; lado.Width = new(estrecho.V ? 68 : 236); };
         var buscar = new KeyboardAccelerator { Key = VirtualKey.K, Modifiers = VirtualKeyModifiers.Control }; buscar.Invoked += (_, e) => { e.Handled = true; if (!Capas.Hay) Buscar(); }; KeyboardAccelerators.Add(buscar); KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
-        this.CadaTanto(30_000, m.Refrescar); Mostrar();
+        this.CadaTanto(30_000, m.Refrescar); Mostrar(); Loaded += (_, _) => VerFicha();
+    }
+    /// <summary>Enseña la ficha que pidió un enlace compartido, si ya se ha entrado en la cuenta.</summary>
+    public static async void VerFicha()
+    {
+        if (puesto is not { IsLoaded: true } || de is not { Ficha: { } id, Secciones.Tienda: { } t } m) return;
+        m.Ficha = null; Ir(Ruta.Store);
+        if (!t.Todas.Any(p => p.Id == id)) await t.Cargar(true);
+        if (puesto is not { IsLoaded: true } || m.Secciones?.Tienda != t) return;
+        if (t.Todas.Any(p => p.Id == id)) Pantallas.AbrirFicha(t, id); else if (t.Lista) t.Fallo("Esa publicación ya no está en la Store.");
     }
     public static void Ir(Ruta r) { if (puesto is { } p && (r != Ruta.Admin || p.m.Cuenta?.Admin == true)) { if (actual == r && p.hueco.Children.Count > 0) return; actual = r; p.ruta.V = r; p.Mostrar(); } }
     public static void AbrirProyecto(string id) { if (de?.Secciones is not { } s) return; Ir(Ruta.Studio); _ = s.Taller.Abrir(id); }

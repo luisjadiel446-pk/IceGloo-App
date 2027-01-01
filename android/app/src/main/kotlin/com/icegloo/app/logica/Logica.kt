@@ -45,6 +45,9 @@ fun codigoDeEnlace(enlace: String?): String? = runCatching {
     uri.rawQuery.orEmpty().split("&").firstOrNull { it.startsWith("code=") }?.removePrefix("code=")?.takeIf { Regex("""[\w-]{8,256}""").matches(it) }
 }.getOrNull()
 
+/** La publicación de icegloo://app?id=…, que es lo que abre un enlace compartido de la Store. */
+fun fichaDeEnlace(enlace: String?): String? = enlace?.let { Regex("""icegloo://app/?\?id=([0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})""").matchEntire(it)?.groupValues?.get(1)?.lowercase() }
+
 enum class Accion { ENTRAR, REGISTRO, OTRA }
 
 /** Traduce los errores de Supabase a algo que se entienda. */

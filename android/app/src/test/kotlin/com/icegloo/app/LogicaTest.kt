@@ -30,6 +30,11 @@ class LogicaTest {
         for (malo in listOf(null, "", "icegloo://login", "icegloo://otro?code=abcdefgh", "https://login?code=abcdefgh", "icegloo://login?code=corto", "icegloo://login?code=<script>", "icegloo://login?error=access_denied", "no es % un enlace"))
             assertNull(malo, codigoDeEnlace(malo))
     }
+    @Test fun `enlace compartido de la Store`() {
+        val id = "0b4580a5-cb35-4287-ba5a-4c85a69e3a13"
+        assertEquals(id, fichaDeEnlace("icegloo://app?id=$id")); assertEquals(id, fichaDeEnlace("icegloo://app/?id=${id.uppercase()}"))
+        for (malo in listOf(null, "", "icegloo://app", "icegloo://app?id=1", "icegloo://login?id=$id", "https://app?id=$id", "icegloo://app?id=$id&x=1", "icegloo://app?id=$id\n")) assertNull(malo, fichaDeEnlace(malo))
+    }
     @Test fun `errores comprensibles`() {
         assertTrue("Revisa el correo" in mensajeError("Invalid login credentials", 400, Accion.ENTRAR))
         assertTrue("Confirma tu correo" in mensajeError("Email not confirmed", 400, Accion.ENTRAR))

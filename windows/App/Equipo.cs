@@ -81,11 +81,12 @@ public static class Equipo
             return $"IceGloo/3.0.0 (Windows {(Environment.OSVersion.Version.Build >= 22000 ? 11 : 10)}; {modelo})";
         }
     }
-    /// <summary>Hace que icegloo:// vuelva a esta app. Se pone al empezar a entrar con Google, por si la 2.0.0 también está instalada.</summary>
-    public static void RegistrarEnlace()
+    /// <summary>Hace que icegloo:// vuelva a esta app. Al abrirse solo ocupa el sitio si está libre; al entrar con Google lo toma, por si la 2.0.0 también está instalada.</summary>
+    public static void RegistrarEnlace(bool soloSiFalta = false)
     {
         try
         {
+            if (soloSiFalta) { using var hay = Registry.CurrentUser.OpenSubKey(@"Software\Classes\icegloo\shell\open\command"); if (hay != null) return; }
             using var k = Registry.CurrentUser.CreateSubKey(@"Software\Classes\icegloo"); k.SetValue(null, "URL:IceGloo"); k.SetValue("URL Protocol", "");
             using var c = k.CreateSubKey(@"shell\open\command"); c.SetValue(null, $"\"{Environment.ProcessPath}\" \"%1\"");
         }

@@ -43,7 +43,7 @@ private fun iconoTipo(categoria: String) = when (categoria) { "juego" -> Iconos.
 fun notaMedia(p: Publicacion) = if (p.votes == 0L) "Sin votos" else "★ " + String.format(ES, "%.1f", p.rating) + " (${numero(p.votes)})"
 
 @Composable
-fun Store(t: Tienda, x: Extensiones, admin: Boolean, ver: (EnVisor) -> Unit, abrirExtension: (Agregado) -> Unit) {
+fun Store(t: Tienda, x: Extensiones, admin: Boolean, ver: (EnVisor) -> Unit, pedida: String? = null, ensenada: () -> Unit = {}, abrirExtension: (Agregado) -> Unit) {
     val c = LocalColores.current
     val abrir = LocalUriHandler.current; val contexto = LocalContext.current; val ambito = rememberCoroutineScope()
     var apartado by rememberSaveable { mutableIntStateOf(0) }
@@ -54,6 +54,13 @@ fun Store(t: Tienda, x: Extensiones, admin: Boolean, ver: (EnVisor) -> Unit, abr
     var pregunta by remember { mutableStateOf<Pregunta?>(null) }
     var apk by remember { mutableStateOf<Pair<String, ByteArray>?>(null) }
     LaunchedEffect(t) { t.cargar(callada = t.lista); x.cargar(callada = x.lista) }
+    // Llega de un enlace compartido.
+    LaunchedEffect(pedida) {
+        if (pedida == null) return@LaunchedEffect
+        if (t.todas.none { it.id == pedida }) t.cargar(callada = true).join()
+        if (t.todas.any { it.id == pedida }) abierta = pedida else if (t.lista) t.fallo("Esa publicación ya no está en la Store.")
+        ensenada()
+    }
     val elegirApk = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) ambito.launch {
         val leido = leerArchivo(contexto, uri, 50 * 1024 * 1024)
         if (leido == null || !leido.first.endsWith(".apk", true)) t.fallo("Elige un archivo .apk de 50 MB como máximo.") else { t.aviso = null; apk = leido }

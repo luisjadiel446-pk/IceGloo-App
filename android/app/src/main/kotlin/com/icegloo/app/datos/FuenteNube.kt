@@ -46,7 +46,7 @@ private const val MCP = "https://ptwlwzbhjwdrreeyiisu.supabase.co/functions/v1/m
 private const val CAMPOS = "id, owner_id, name, files, main_file, is_team, updated_at"
 private val JSON = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
-/** La misma base de datos que usa la web. Los permisos los aplica el servidor. */
+/** La misma base de datos que usa Windows. Los permisos los aplica el servidor. */
 class FuenteNube(private val sb: SupabaseClient) : Fuente {
     override val yo get() = checkNotNull(sb.auth.currentUserOrNull()) { "Sin sesión" }.id
     override val correo get() = sb.auth.currentUserOrNull()?.email.orEmpty().lowercase()

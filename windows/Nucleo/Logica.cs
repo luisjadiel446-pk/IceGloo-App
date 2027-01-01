@@ -46,6 +46,9 @@ public static class Logica
         return codigo != null && Regex.IsMatch(codigo, @"\A[A-Za-z0-9_-]{8,256}\z") ? codigo : null;
     }
 
+    /// <summary>La publicación de icegloo://app?id=…, que es lo que abre un enlace compartido de la Store.</summary>
+    public static string? FichaDeEnlace(string? enlace) => Regex.Match(enlace ?? "", @"\Aicegloo://app/?\?id=([0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) is { Success: true } m ? m.Groups[1].Value.ToLowerInvariant() : null;
+
     /// <summary>Traduce los errores de Supabase a algo que se entienda. Sin código es que no hubo respuesta.</summary>
     public static string MensajeError(string? texto, int? codigo, Accion accion = Accion.Otra)
     {

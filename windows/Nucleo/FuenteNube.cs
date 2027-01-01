@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 
 namespace IceGloo;
 
-/// <summary>La misma base de datos que usan la web y Android. Los permisos los aplica el servidor.</summary>
+/// <summary>La misma base de datos que usa Android. Los permisos los aplica el servidor.</summary>
 public class FuenteNube(Conexion sb) : IFuente
 {
     record Fila(string Id); record Cambiada(string UpdatedAt); record Enlazado(string ProjectId); record Auto_(bool Auto);

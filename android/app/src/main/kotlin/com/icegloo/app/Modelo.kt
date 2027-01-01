@@ -158,6 +158,9 @@ open class Modelo(app: Application) : AndroidViewModel(app), AccionesCuenta {
         nube.recordar = recordar
         return intenta { nube.entrarConGoogle(); Aviso("Termina de entrar en el navegador. Volverás aquí solo.") }
     }
+    /** Ficha de la Store que pidió un enlace y aún no se ha enseñado. Espera a que se entre en la cuenta. */
+    var ficha by mutableStateOf<String?>(null)
+    fun recibir(enlace: String?) { fichaDeEnlace(enlace)?.let { ficha = it } ?: volverDeGoogle(enlace) }
     /** Vuelta del navegador. */
     fun volverDeGoogle(enlace: String?) {
         if (fase == Fase.DENTRO) return

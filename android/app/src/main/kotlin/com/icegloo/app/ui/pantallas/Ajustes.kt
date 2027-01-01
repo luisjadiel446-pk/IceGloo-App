@@ -171,7 +171,7 @@ private fun ColumnScope.DosPasos(activo: Boolean?, acciones: AccionesCuenta) {
         else if (alta != null) alta = null
         else tarea.lanzar { acciones.empezarDosPasos().fold({ alta = it; Aviso("Escanea el código o copia la clave en tu app de autenticación.") }, { Aviso(it.message.orEmpty(), true) }) }
     }
-    if (activo == true) Text("De momento solo se pide en la app; la web todavía no lo exige.", color = c.suave, style = Letra.menor)
+    if (activo == true) Text("Se pide al entrar en la app y en la página donde das permiso a una IA.", color = c.suave, style = Letra.menor)
     AvisoLinea(tarea.aviso)
     val enAlta = alta
     if (enAlta != null && activo != true) {

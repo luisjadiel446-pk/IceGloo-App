@@ -36,18 +36,18 @@ public static partial class Pantallas
         if (imagen != null) g.Children.Add(new Border { CornerRadius = new(14), Background = new ImageBrush { ImageSource = new BitmapImage(new(imagen)) { DecodePixelWidth = (int)(tamano * 2) }, Stretch = Stretch.UniformToFill } });
         return g;
     }
+    static void Usar(Tienda t, Publicacion p) { if (Logica.EsDescarga(p.Category)) Equipo.Abrir(t.EnlaceDescarga(p)); else _ = t.Abrir(p, Marco.Ver); }
+    public static void AbrirFicha(Tienda t, string id) => Capas.Hoja("Ficha", null, cerrar => new Zona(t, () => t.Todas.FirstOrDefault(p => p.Id == id) is { } p ? DetalleStore(t, p, () => Usar(t, p), cerrar) : null), 520, true);
     public static FrameworkElement Store(Tienda t, Extensiones x, bool admin)
     {
         _ = x.Cargar(x.Lista);
         var apartado = new Dato<int>(0); var clase = new Dato<int>(0); var texto = new Dato<string>(""); var busca = new Campo(null, pista: "Buscar en la Store", nombre: "Buscar en la Store"); busca.Cambia += () => texto.V = busca.Valor.Trim();
-        void Usar(Publicacion p) { if (Logica.EsDescarga(p.Category)) Equipo.Abrir(t.EnlaceDescarga(p)); else _ = t.Abrir(p, Marco.Ver); }
         async void Subir()
         {
             if (await Equipo.ElegirArchivo(".exe", ".apk") is not { } ruta) return; var nombre = System.IO.Path.GetFileName(ruta);
             if (System.IO.Path.GetExtension(nombre).ToLowerInvariant() is not (".exe" or ".apk") || await Equipo.Leer(ruta, 50 * 1024 * 1024) is not { } datos) { t.Fallo("Elige un archivo .exe o .apk de 50 MB como máximo."); return; }
             t.Aviso = null; Capas.Hoja("Publicar una app", Iconos.Paquete, cerrar => FormularioStore(null, System.IO.Path.GetFileNameWithoutExtension(nombre), true, t, (ficha, icono) => _ = t.SubirApp(nombre, datos, ficha, icono, cerrar)));
         }
-        void Detalle(Publicacion x) => Capas.Hoja("Ficha", null, cerrar => new Zona(t, () => t.Todas.FirstOrDefault(p => p.Id == x.Id) is { } p ? DetalleStore(t, p, () => Usar(p), cerrar) : null), 520, true);
         return Pagina(t, "Store", "Páginas, juegos y apps de la comunidad.", () => [new Zona([apartado, clase, texto, x], () =>
         {
             var filtro = Apartados[apartado.V].Clave; var vistas = t.Todas.Where(p => (filtro == null || (filtro == "mias" ? p.OwnerId == t.Yo : p.Category == filtro)) && $"{p.Title} {p.Description}".Contains(texto.V, StringComparison.CurrentCultureIgnoreCase)).ToList();
@@ -56,8 +56,8 @@ public static partial class Pantallas
             if (vistas.Count == 0 && extensiones.Count == 0) return Vacio(Iconos.Store, texto.V == "" ? "Aún no hay nada aquí" : $"Nada coincide con «{texto.V}»", texto.V == "" ? filtro == "extensiones" ? "Las crean los desarrolladores de IceGloo. Vuelve pronto." : "Publica tu proyecto desde Studio." : "Prueba con otra palabra.");
             return EnBaldosas(330, extensiones.Select(e => FichaExtension(x, e, admin)).Concat<UIElement>(vistas.Select(p =>
             {
-                var boton = p.Review != "aprobado" ? ChapaRevision(p) : BotonIcono(Logica.EsDescarga(p.Category) ? Iconos.Descargar : Iconos.Jugar, (Logica.EsDescarga(p.Category) ? "Descargar " : "Abrir ") + p.Title, () => Usar(p), color: C.Acento).Con(b => b.Background = B(C.Relleno, .16));
-                var ficha = Tarjeta(Fila(14, IconoApp(p, t.Imagen(p), 58), Columna(3, Texto(p.Title, Letra.Fuerte, lineas: 1), p.Description == "" ? null : Texto(p.Description, Letra.Menor, C.Suave, 2), Texto($"{Logica.Tipo(p.Category)} · {Logica.NotaMedia(p)} · {Logica.Numero(p.Downloads)} usos", Letra.Etiqueta, C.Suave, 1)).Estira(), new Border { Width = p.Review == "aprobado" ? 40 : 88 }), alPulsar: () => Detalle(p), nombre: $"{p.Title}, {Logica.Tipo(p.Category)}");
+                var boton = p.Review != "aprobado" ? ChapaRevision(p) : BotonIcono(Logica.EsDescarga(p.Category) ? Iconos.Descargar : Iconos.Jugar, (Logica.EsDescarga(p.Category) ? "Descargar " : "Abrir ") + p.Title, () => Usar(t, p), color: C.Acento).Con(b => b.Background = B(C.Relleno, .16));
+                var ficha = Tarjeta(Fila(14, IconoApp(p, t.Imagen(p), 58), Columna(3, Texto(p.Title, Letra.Fuerte, lineas: 1), p.Description == "" ? null : Texto(p.Description, Letra.Menor, C.Suave, 2), Texto($"{Logica.Tipo(p.Category)} · {Logica.NotaMedia(p)} · {Logica.Numero(p.Downloads)} usos", Letra.Etiqueta, C.Suave, 1)).Estira(), new Border { Width = p.Review == "aprobado" ? 40 : 88 }), alPulsar: () => AbrirFicha(t, p.Id), nombre: $"{p.Title}, {Logica.Tipo(p.Category)}");
                 // El botón va encima y no dentro: un botón dentro de otro no se puede usar con el teclado.
                 if (boton != null) { boton.HorizontalAlignment = HorizontalAlignment.Right; boton.VerticalAlignment = VerticalAlignment.Center; boton.Margin = new(0, 0, 16, 0); }
                 return new Grid { Children = { ficha, boton ?? new Border() } };

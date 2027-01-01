@@ -31,6 +31,7 @@ import kotlinx.coroutines.SupervisorJob
 import androidx.compose.ui.unit.dp
 import com.icegloo.app.ui.pantallas.*
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -94,6 +95,13 @@ class PantallasTest {
     @Test fun studioClaro() = foto("20-studio-claro", oscuro = false) { marco(Ruta.STUDIO) }
     @Test fun archivos() = foto("21-archivos") { s.taller.cargar(); TemaIceGloo(true) { Tarjeta { ListaArchivos(s.taller, {}, {}, {}) } } }
     @Test fun store() = foto("22-store") { marco(Ruta.STORE) }
+    @Test fun `un enlace compartido abre su ficha y avisa si se retiró`() {
+        var pedida by mutableStateOf<String?>(PUBLICACIONES[0].id)
+        regla.setContent { TemaIceGloo(true) { Store(s.tienda, s.extensiones, false, {}, pedida, { pedida = null }) {} } }
+        regla.waitForIdle(); assertNull(pedida); regla.onNodeWithText("Compartir", substring = true).assertExists()
+        pedida = "00000000-0000-0000-0000-000000000000"
+        regla.waitForIdle(); assertNull(pedida); assertEquals("Esa publicación ya no está en la Store.", s.tienda.aviso?.texto)
+    }
     @Test fun storeClaro() = foto("22-store-claro", oscuro = false) { marco(Ruta.STORE) }
     @Test fun storeGrande() = foto("22-store-grande", letra = 1.5f) { marco(Ruta.STORE) }
     @Test fun detalle() = foto("23-detalle") { Tarjeta { androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)) { DetalleStore(PUBLICACIONES[0], null, true, false, null, {}, {}, {}, {}) } } }

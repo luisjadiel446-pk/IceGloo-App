@@ -1,6 +1,6 @@
 # IceGloo App
 
-Las apps nativas de IceGloo. Usan la misma cuenta y los mismos datos que la [web](https://luisjadiel446-pk.github.io/icegGoo/).
+Las apps nativas de IceGloo. Comparten la cuenta y los datos. No hay versión web: el navegador solo se usa para entrar con Google, los enlaces de los correos, dar permiso a una IA y las fichas compartidas, en una [página pequeña](https://luisjadiel446-pk.github.io/icegGoo/) que está en `icegGoo`.
 
 | Carpeta | Qué contiene |
 | --- | --- |
@@ -58,7 +58,7 @@ Agregados de la Store. Las ligeras cambian o amplían la app; las pesadas son pr
 
 ## Base de datos
 
-Las migraciones, sus pruebas y las funciones del servidor están en el repositorio `icegGoo`, carpeta `supabase/`: la web y las apps usan la misma base.
+Las migraciones, sus pruebas y las funciones del servidor están en el repositorio `icegGoo`, carpeta `supabase/`.
 
 Los APK y los programas de Windows de la Store esperan el visto bueno en **Administración → Por revisar**. Páginas y juegos salen al momento.
 

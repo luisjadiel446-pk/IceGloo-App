@@ -118,6 +118,9 @@ public class Modelo : Observable
         AvisoAcceso = null; Recordar = recordar;
         return Intenta(async () => await abrir(Sb.EmpezarGoogle()) ? new("Termina de entrar en el navegador. Volverás aquí solo.") : Mal("No se pudo abrir el navegador."));
     }
+    /// <summary>Ficha de la Store que pidió un enlace y aún no se ha enseñado. Espera a que se entre en la cuenta.</summary>
+    public string? Ficha { get; set; }
+    public Task Recibir(string enlace) { if (Logica.FichaDeEnlace(enlace) is not { } id) return VolverDeGoogle(enlace); Ficha = id; return Task.CompletedTask; }
     /// <summary>Vuelta del navegador.</summary>
     public async Task VolverDeGoogle(string? enlace)
     {

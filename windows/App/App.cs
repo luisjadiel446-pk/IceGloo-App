@@ -80,10 +80,10 @@ public sealed partial class App : Application, IXamlMetadataProvider
         string? sola = null;
         // Si hace falta entrar en la cuenta, se enseña la ventana de siempre y la extensión espera.
         void AbrirSola() { if (sola == null || m.Fase == Fase.Cargando) return; if (m.Fase != Fase.Dentro) { Ventana.AlFrente(); return; } var id = sola; sola = null; _ = VentanaExtension.Abrir(m, id); }
-        void Hacer(string t) { if (t.StartsWith(Programa.Aparte) && Guid.TryParse(t[Programa.Aparte.Length..], out var id)) { sola = id.ToString(); AbrirSola(); } else { Ventana.AlFrente(); if (t != "") _ = m.VolverDeGoogle(t); } }
+        void Hacer(string t) { if (t.StartsWith(Programa.Aparte) && Guid.TryParse(t[Programa.Aparte.Length..], out var id)) { sola = id.ToString(); AbrirSola(); } else { Ventana.AlFrente(); if (t != "") { _ = m.Recibir(t); Marco.VerFicha(); } } }
         var aparte = orden.StartsWith(Programa.Aparte); m.SoloExtension = aparte; Ventana.Abrir(m, ajustes, oculta: aparte);
         m.Cambio += () => Ventana.W.DispatcherQueue.TryEnqueue(() => { AbrirSola(); if (m.Fase is Fase.Fuera or Fase.Codigo) VentanaExtension.CerrarTodas(); });
-        _ = m.Empezar(); if (orden != "") Hacer(orden);
+        Equipo.RegistrarEnlace(soloSiFalta: true); _ = m.Empezar(); if (orden != "") Hacer(orden);
         _ = Programa.Escuchar(t => Ventana.W.DispatcherQueue.TryEnqueue(() => Hacer(t)));
 #endif
     }
