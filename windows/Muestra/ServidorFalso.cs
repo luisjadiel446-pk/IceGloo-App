@@ -19,10 +19,14 @@ public class ServidorFalso : HttpMessageHandler
     public bool SinRed { get; set; }
     public bool DosPasos { get; set; }
     public bool Admin { get; set; }
+    /// <summary>Quién entra. Cada cuenta tiene su identificador y su correo.</summary>
+    public string Persona { get; set; } = "yo";
+    /// <summary>Lo que tarda cada respuesta, como en una red de verdad.</summary>
+    public int Tarda { get; set; }
     public int Entradas { get; private set; }
 
     static string Hace(double s) => DateTimeOffset.UtcNow.AddSeconds(-s).ToString("O", CultureInfo.InvariantCulture);
-    string Usuario => """{"id":"yo","email":"ana@correo.com","identities":[{"provider":"email"},{"provider":"google"}],"factors":[FACTORES]}""".Replace("FACTORES", DosPasos ? """{"id":"f1","status":"verified","factor_type":"totp"}""" : "");
+    string Usuario => """{"id":"PERSONA","email":"ana@correo.com","identities":[{"provider":"email"},{"provider":"google"}],"factors":[FACTORES]}""".Replace("PERSONA", Persona).Replace("FACTORES", DosPasos ? """{"id":"f1","status":"verified","factor_type":"totp"}""" : "");
     public string Sesion(string nivel = "aal1", int dura = 3600)
     {
         var datos = Convert.ToBase64String(Encoding.UTF8.GetBytes($$"""{"aal":"{{nivel}}"}""")).TrimEnd('=').Replace('+', '-').Replace('/', '_');
@@ -39,7 +43,7 @@ public class ServidorFalso : HttpMessageHandler
         _ when ruta.Contains("/rpc/my_storage") => (200, "1395864371"),
         _ when ruta.Contains("/rpc/username_available") => (200, "true"),
         _ when metodo != "GET" => (204, ""),
-        _ when ruta.Contains("/ice_profiles") => (200, """[{"user_id":"yo","username":"ana_01","avatar":null,"display_name":"Ana Ruiz","bio":"Hago juegos pequeños."}]"""),
+        _ when ruta.Contains("/ice_profiles") => (200, """[{"user_id":"PERSONA","username":"ana_01","avatar":null,"display_name":"Ana Ruiz","bio":"Hago juegos pequeños."}]""".Replace("PERSONA", Persona)),
         _ when ruta.Contains("/ice_devs") => (200, "[]"),
         _ when ruta.Contains("/ice_admins") => (200, Admin ? """[{"slot":1}]""" : "[]"),
         _ when ruta.Contains("/ice_file_versions") => (200, "[" + string.Join(",", new[] { 0, 0, 1, 2, 2, 2, 4, 5, 5, 7, 8, 8, 8, 8, 10, 12, 12 }.Select(d => $$"""{"created_at":"{{Hace(d * 86400)}}"}""")) + "]"),
@@ -55,6 +59,7 @@ public class ServidorFalso : HttpMessageHandler
     {
         var ruta = peticion.RequestUri!.PathAndQuery; var linea = $"{peticion.Method} {ruta}";
         Pedidos.Add(linea); Cuerpos.Add(peticion.Content == null ? "" : await peticion.Content.ReadAsStringAsync(corte));
+        if (Tarda > 0) await Task.Delay(Tarda + Pedidos.Count * 37 % Tarda, corte);
         if (SinRed) throw new HttpRequestException("Unable to resolve host");
         var regla = Reglas.FirstOrDefault(r => linea.Contains(r.Key)).Value;
         var (codigo, texto) = regla?.Invoke() ?? Contestar(peticion.Method.Method, ruta);

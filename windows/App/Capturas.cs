@@ -17,13 +17,36 @@ static class Capturas
 {
     public static Modo Modo = Modo.Portada;
     static string carpeta = ""; static int fallos; static readonly List<string> dicho = [];
-    static void Bien(bool si, string que) { if (!si) fallos++; dicho.Add((si ? "OK     " : "FALLA  ") + que); }
+    static void Bien(bool si, string que) { if (!si) fallos++; dicho.Add((si ? "OK     " : "FALLA  ") + que); Paso(dicho[^1]); }
+    /// <summary>Se escribe al momento: si la app se cierra de golpe, se sabe dónde.</summary>
+    static void Paso(string que) => File.AppendAllText(Path.Combine(carpeta, "pasos.txt"), que + "\n");
     public static async Task Empezar(string[] args)
     {
         carpeta = args.FirstOrDefault() ?? "capturas"; Directory.CreateDirectory(carpeta); foreach (var v in Directory.GetFiles(Equipo.Datos is var d && Directory.Exists(d) ? d : carpeta, "fallos.txt")) File.Delete(v);
-        try { await Recorrer(); } catch (Exception e) { fallos++; dicho.Add("FALLA  " + e); }
+        try { if (args.Contains("cuentas")) await Cuentas(); else await Recorrer(); } catch (Exception e) { fallos++; dicho.Add("FALLA  " + e); }
         var ruta = Path.Combine(Equipo.Datos, "fallos.txt"); if (File.Exists(ruta)) { fallos++; dicho.Add("FALLA  hubo errores:\n" + File.ReadAllText(ruta)); }
         File.WriteAllLines(Path.Combine(carpeta, "resultado.txt"), dicho); Environment.Exit(fallos == 0 ? 0 : 1);
+    }
+    /// <summary>Salir desde cada sección y entrar con otra cuenta, como lo hace una persona y con una red que tarda.</summary>
+    static async Task Cuentas()
+    {
+        Modo = Modo.Entrar; var servidor = new ServidorFalso { Admin = true }; var caja = new RecuerdoFalso(); var cx = new Conexion(caja, Equipo.Agente, servidor); var m = new Modelo(new Nube(cx, new FuenteFalsa()), caja);
+        Ventana.Abrir(m, caja, new(1280, 820)); await m.Empezar(); await Pausa(400); var vuelta = 0;
+        async Task Entrar(int tarda)
+        {
+            servidor.Persona = "cuenta" + ++vuelta; servidor.Admin = vuelta % 2 == 0; servidor.Tarda = tarda; await Hasta(() => Buscar<PasswordBox>().Any()); Buscar<TextBox>().First().Text = "ana@correo.com"; var c = Buscar<PasswordBox>().First(); c.Password = "x"; c.Focus(FocusState.Keyboard); await Pausa(80);
+            Paso($"       entra {servidor.Persona}, tarda {tarda}"); Buscar<Button>().First(b => AutomationProperties.GetName(b) == "Entrar a mi espacio").Focus(FocusState.Keyboard); Pulsar("Entrar a mi espacio");
+            await Hasta(() => m.Resumen != null && m.Cuenta != null); await Pausa(tarda * 4 + 500);
+        }
+        await Entrar(0);
+        foreach (var tarda in new[] { 0, 60, 250 })
+            foreach (var ruta in new[] { Ruta.Ajustes, Ruta.Inicio, Ruta.Studio, Ruta.Termux, Ruta.Chat, Ruta.Ajustes })
+            {
+                Marco.Ir(ruta); await Pausa(ruta == Ruta.Studio ? 2500 : 300 + tarda * 2); Paso($"       sale desde {ruta}"); if (ruta == Ruta.Ajustes) Pulsar("Cerrar sesión"); else _ = m.Salir();
+                await Hasta(() => m.Fase == Fase.Fuera); await Pausa(ruta == Ruta.Studio ? 1500 : 250); await Entrar(tarda);
+                Bien(m.Fase == Fase.Dentro && m.Cuenta?.Perfil.UserId == servidor.Persona, $"de {ruta} a otra cuenta (red {tarda} ms)");
+            }
+        await Foto("50-otra-cuenta");
     }
     static async Task Recorrer()
     {
