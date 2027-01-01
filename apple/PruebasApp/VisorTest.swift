@@ -28,8 +28,9 @@ import XCTest
         let hablar = await js(web("prueba"), "typeof (window.chrome && chrome.webview)"); XCTAssertEqual(hablar, "undefined", "una página normal no habla con la app")
     }
     func testLaExtensionSoloRecibeLoPermitido() async {
-        abrir("<script>(async()=>{const va=async f=>{try{await f();return 'si'}catch(e){return 'no'}};const yo=await IceGloo.perfil();await IceGloo.datos.guardar('a',{n:7});const a=await IceGloo.datos.leer('a');const no=await va(()=>IceGloo.proyectos());const red=await va(()=>fetch('https://api.github.com/zen',{mode:'no-cors'}));const pila=await va(async()=>{if(window.webkit?.messageHandlers?.puente)throw 1});await IceGloo.datos.guardar('fin',[yo.usuario,a.n,no,red,pila].join('|'))})()</script>", real(["perfil"]))
-        let r = await fin(); XCTAssertEqual(r, "ana_01|7|no|no|si", "perfil, su dato, sin proyectos, sin internet y sin la puerta de la app")
+        abrir("<script>(async()=>{const va=async f=>{try{await f();return 'si'}catch(e){return 'no'}};const yo=await IceGloo.perfil();await IceGloo.datos.guardar('a',{n:7});const a=await IceGloo.datos.leer('a');const no=await va(()=>IceGloo.proyectos());const red=await va(()=>fetch('https://api.github.com/zen',{mode:'no-cors'}));try{webkit.messageHandlers.puente.postMessage(JSON.stringify({turn:1,n:99,what:'guardar',data:JSON.stringify({clave:'colado',valor:'x',comun:false})}))}catch(e){}await IceGloo.datos.guardar('fin',[yo.usuario,a.n,no,red].join('|'))})()</script>", real(["perfil"]))
+        let r = await fin(); XCTAssertEqual(r, "ana_01|7|no|no", "perfil, su dato, sin proyectos y sin internet")
+        XCTAssertNil(falsa.guardado[.init(comun: false, clave: "colado")], "la app solo escucha a su visor, no al marco de la extensión")
     }
     func testUnSitioAceptadoSiConecta() async {
         abrir("<script>const va=u=>fetch(u,{mode:'no-cors'}).then(()=>'si',()=>'no');Promise.all([va('https://api.github.com/zen'),va('https://raw.githubusercontent.com/')]).then(r=>IceGloo.datos.guardar('fin',r.join('|')))</script>", real(["internet:api.github.com"]))

@@ -35,7 +35,21 @@ final class PantallasTest: XCTestCase {
         if b.exists && b.isHittable { pulsa(b) } else { XCTFail("no se puede tocar \(n)", line: linea) }
     }
     @MainActor private func cerrarHoja() { toca("Cerrar"); Thread.sleep(forTimeInterval: 0.6) }
-    @MainActor private func hay(_ t: String, _ linea: UInt = #line) { let q = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", t, t)).firstMatch; XCTAssertTrue(q.waitForExistence(timeout: 8), "no se ve «\(t)»", line: linea) }
+    @MainActor private func cerrarPagina() {
+        #if os(macOS)
+        app.typeKey("w", modifierFlags: .command)
+        #else
+        toca("Cerrar la página")
+        #endif
+        Thread.sleep(forTimeInterval: 0.8)
+    }
+    @MainActor private func hay(_ t: String, _ linea: UInt = #line) { let p = NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", t, t), fin = Date().addingTimeInterval(10); var si = false
+        while !si && Date() < fin { si = app.staticTexts.matching(p).count > 0 || app.buttons.matching(p).count > 0; if !si { Thread.sleep(forTimeInterval: 0.3) } }; XCTAssertTrue(si, "no se ve «\(t)»", line: linea) }
+    @MainActor private func deLado(_ n: String) {
+        #if os(iOS)
+        boton(n).swipeLeft()
+        #endif
+    }
     /// Por la barra de abajo o por «Más» en el iPhone; por la lateral en el Mac.
     @MainActor private func ir(_ r: String) {
         #if os(iOS)
@@ -56,7 +70,7 @@ final class PantallasTest: XCTestCase {
         #else
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.9)).tap()
         #endif
-        Thread.sleep(forTimeInterval: 0.6); toca("Laberinto de hielo"); foto("10-proyectos"); cerrarHoja(); toca("Probar"); foto("11-visor", 4); toca("Volver")
+        Thread.sleep(forTimeInterval: 0.6); toca("Laberinto de hielo"); foto("10-proyectos"); cerrarHoja(); toca("Probar"); foto("11-visor", 4); cerrarPagina()
         ir("Termux"); hay("Pide permiso"); foto("12-termux"); toca("Cómo conectar"); foto("13-guia-termux"); cerrarHoja()
         ir("Grupos"); foto("14-grupos"); toca("Estudio Norte"); foto("15-grupo", 1.2); toca("Miembros"); foto("16-miembros"); toca("Proyectos"); foto("16-proyectos-grupo"); toca("Ver todos los grupos")
         ir("Inicio"); toca("Actualizar"); foto("17-inicio")
@@ -69,17 +83,16 @@ final class PantallasTest: XCTestCase {
     }
     @MainActor func test4Cuenta() {
         abrir("dentro"); hay("Hola, Ana"); ir("Ajustes"); foto("40-ajustes"); app.swipeUp(); foto("41-ajustes"); app.swipeUp(); foto("42-ajustes")
-        ir("Administración"); foto("43-admin"); for p in ["Extensiones", "Cuentas", "Registro"] { toca(p); foto("44-admin-\(p.lowercased())", 1) }
+        ir("Administración"); foto("43-admin"); for p in ["Extensiones", "Cuentas", "Registro"] { if p == "Registro" && !boton(p).isHittable { deLado("Cuentas") }; toca(p); foto("44-admin-\(p.lowercased())", 1) }
     }
     @MainActor func test5Extensiones() {
         abrir("dentro"); hay("Hola, Ana"); ir("Extensiones"); foto("50-extensiones"); toca("Panel de grupos"); foto("51-ficha"); cerrarHoja(); toca("Crear extensión"); foto("52-crear"); cerrarHoja()
         app.swipeDown(velocity: .fast); toca("Notas"); foto("53-notas"); toca("Abrir"); Thread.sleep(forTimeInterval: 4)
         foto("54-pesada")
         #if os(macOS)
-        XCTAssertEqual(app.windows.count, 2, "se abre en su propia ventana"); app.typeKey("w", modifierFlags: .command)
-        #else
-        toca("Volver")
+        XCTAssertEqual(app.windows.count, 2, "se abre en su propia ventana")
         #endif
+        cerrarPagina()
         Thread.sleep(forTimeInterval: 1); toca("Aurora"); let i = app.switches.firstMatch; if i.waitForExistence(timeout: 4) { pulsa(i) } else { toca("Usar su aspecto") }; cerrarHoja(); foto("55-aspecto"); ir("Inicio"); foto("56-aspecto-inicio")
     }
     @MainActor func test6SinConexion() {

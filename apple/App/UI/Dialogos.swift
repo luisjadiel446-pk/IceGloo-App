@@ -102,8 +102,8 @@ struct Filtros: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) { ForEach(Array(opciones.enumerated()), id: \.offset) { i, t in let si = i == elegida
-                Button { alElegir(i) } label: { T(t, .menor, si ? c.acento : c.suave, lineas: 1).padding(.horizontal, 16).frame(minHeight: 38).background(si ? c.relleno.opacity(0.16) : c.panel, in: Capsule()).overlay { Capsule().strokeBorder(si ? c.acento.opacity(0.7) : c.linea) }.contentShape(Capsule()) }.buttonStyle(.plain).accessibilityAddTraits(si ? .isSelected : []) } }.padding(.vertical, 1)
-        }
+                Button { alElegir(i) } label: { T(t, .menor, si ? c.acento : c.suave, lineas: 1).padding(.horizontal, 16).frame(minHeight: 38).background(si ? c.relleno.opacity(0.16) : c.panel, in: Capsule()).overlay { Capsule().strokeBorder(si ? c.acento.opacity(0.7) : c.linea) }.contentShape(Capsule()) }.buttonStyle(.plain).accessibilityAddTraits(si ? .isSelected : []) } }.padding(.vertical, 1).padding(.horizontal, 16)
+        }.padding(.horizontal, -16)
     }
 }
 struct Vacio<V: View>: View {

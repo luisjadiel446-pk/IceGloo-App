@@ -58,6 +58,8 @@ extension EnvironmentValues { var sinRed: Bool { get { self[ClaveSinRed.self] } 
 @MainActor final class ControlWeb: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     let pagina: EnVisor, colores: Colores, sinRed: Bool, alCaer: (String) -> Void
     private var abierta = false
+    /// Sin conexión, la norma de la página (CSP) también deja cargar las copias. El visor escribe «https://» delante de cada sitio, así que el esquema va después de uno que no existe.
+    private static let copias = "copias.invalid \(Bibliotecas.esquema):"
     private(set) var web: WKWebView!
     init(_ p: EnVisor, _ c: Colores, _ sinRed: Bool, _ alCaer: @escaping (String) -> Void) { pagina = p; colores = c; self.sinRed = sinRed; self.alCaer = alCaer }
 
@@ -94,7 +96,7 @@ extension EnvironmentValues { var sinRed: Bool { get { self[ClaveSinRed.self] } 
         let archivos = sinRed ? pagina.archivos.mapValues { $0.hasPrefix("data:") ? $0 : Bibliotecas.desviar($0) } : pagina.archivos
         if !sinRed { let p = pagina; Task { await Equipo.bibliotecas.guardar(p.archivos) { Extensible.sitioPermitido($0, sitios + ["cdn.jsdelivr.net"]) } } }
         var d: [String: Json] = ["id": .texto(pagina.id), "entry": .texto(pagina.principal), "files": .objeto(archivos.mapValues(Json.texto))]
-        if pagina.puente != nil { d["extension"] = ["oscuro": .bool(colores.oscuro), "internet": .lista(sitios.map(Json.texto)), "fotos": .texto(Marco.fotos), "colores": .objeto(colores.paraWeb)] }
+        if pagina.puente != nil { d["extension"] = ["oscuro": .bool(colores.oscuro), "internet": .lista((sitios + (sinRed ? [Self.copias] : [])).map(Json.texto)), "fotos": .texto(Marco.fotos), "colores": .objeto(colores.paraWeb)] }
         w.evaluateJavaScript("abrir(\(Json.objeto(d).escrito))")
     }
     /// Solo escucha al visor de la app: la página que va dentro no puede hacerse pasar por él.
@@ -169,9 +171,13 @@ struct Visor: View {
         #if os(iOS)
         let completa = pagina.completa || pagina.orientacion != "any"
         ZStack(alignment: .topTrailing) {
-            (pagina.puente == nil ? Color.black : c.fondo).ignoresSafeArea()
-            Marco(pagina: pagina).ignoresSafeArea(edges: completa ? .all : [])
-            Button(action: cerrar) { Icono(.cerrar, 20, .white).frame(width: 40, height: 40).background(.black.opacity(0.55), in: Circle()) }.buttonStyle(.plain).accessibilityLabel("Cerrar la página").padding(8)
+            (completa ? Color.black : c.panel).ignoresSafeArea()
+            VStack(spacing: 0) {
+                // Con su franja, el botón no tapa nada de la página.
+                if !completa { HStack { T(pagina.titulo, .fuerte, lineas: 1).padding(.leading, 16); Spacer(); BotonIcono(.cerrar, "Cerrar la página", alPulsar: cerrar) }.frame(height: 44); Raya() }
+                Marco(pagina: pagina).ignoresSafeArea(edges: completa ? .all : .bottom)
+            }
+            if completa { Button(action: cerrar) { Icono(.cerrar, 20, .white).frame(width: 40, height: 40).background(.black.opacity(0.55), in: Circle()) }.buttonStyle(.plain).accessibilityLabel("Cerrar la página").padding(8) }
         }.statusBarHidden(completa).persistentSystemOverlays(completa ? .hidden : .automatic)
             .onAppear { pagina.puente?.cerrar = cerrar; Giro.poner(pagina.orientacion) }.onDisappear { Giro.poner("any") }
         #else

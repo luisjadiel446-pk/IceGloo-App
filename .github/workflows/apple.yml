@@ -67,7 +67,17 @@ jobs:
           else echo "donde=platform=macOS,arch=$(uname -m)" >> "$GITHUB_OUTPUT"; fi
           donde=$(grep '^donde=' "$GITHUB_OUTPUT" | cut -d= -f2-)
           xcodebuild -project IceGloo.xcodeproj -scheme IceGloo -configuration Muestra -destination "$donde" -derivedDataPath salida/dd CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual build-for-testing > salida/log 2>&1 || { grep -E "error:|FAILED" salida/log | sort -u | head -80; exit 1; }
+      - name: La app de Mac responde
+        if: matrix.en == 'Mac'
+        run: |
+          cd apple/salida; A=dd/Build/Products/Muestra/IceGloo.app/Contents/MacOS/IceGloo; mal=0
+          for o in "" "-AppleShowScrollBars Always"; do
+            $A -dentro $o >/dev/null 2>&1 & p=$!; sleep 10
+            c=$(ps -o %cpu= -p $p | tr -d ' ' || true); echo "OK  «$o» CPU ${c:-cerrada}"; if [ -z "$c" ] || [ "${c%%[.,]*}" -gt 60 ]; then echo "FALLA colgada con «$o»"; sample $p 2 -file muestra.txt >/dev/null 2>&1 || true; grep -A70 "Call graph" muestra.txt | cut -c1-190; mal=1; fi
+            kill -9 $p 2>/dev/null || true
+          done; exit $mal
       - name: Probar
+        if: always() && steps.compilar.outcome == 'success'
         run: |
           cd apple; set -o pipefail
           xcodebuild -project IceGloo.xcodeproj -scheme IceGloo -configuration Muestra -destination "${{ steps.compilar.outputs.donde }}" -derivedDataPath salida/dd -resultBundlePath salida/pruebas.xcresult test-without-building 2>&1 | grep -E "error:|Test Case.*(passed|failed)|Executed|crash|TEST " | cut -c1-500

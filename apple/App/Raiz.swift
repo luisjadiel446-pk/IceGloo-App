@@ -9,6 +9,10 @@ import SwiftUI
     @State private var mando: Mando
     init() {
         Letra.cargar()
+        #if os(macOS)
+        // Barras de desplazamiento que no quitan sitio: si lo quitan, el contenido cambia de tamaño al aparecer y vuelve a desaparecer.
+        UserDefaults.standard.set("WhenScrolling", forKey: "AppleShowScrollBars")
+        #endif
         #if MUESTRA
         _mando = State(initialValue: Capturas.mando)
         #else
