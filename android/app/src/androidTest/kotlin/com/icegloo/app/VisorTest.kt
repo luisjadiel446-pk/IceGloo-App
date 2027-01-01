@@ -50,7 +50,7 @@ class VisorTest {
         fun orden(t: String) { android.os.ParcelFileDescriptor.AutoCloseInputStream(pruebas.uiAutomation.executeShellCommand(t)).use { it.readBytes() } }
         fun sale() = runCatching { java.net.Socket().use { it.connect(java.net.InetSocketAddress("cdn.jsdelivr.net", 443), 3000) } }.isSuccess
         fun hasta(listo: () -> Boolean) { for (i in 1..40) { if (listo()) return; Thread.sleep(1000) }; org.junit.Assert.fail("la conexión no ha cambiado") }
-        fun prueba(marca: String) { val v = abrir("<body><script src='https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js'></script><script>localStorage.setItem('resultado', '$marca-' + typeof window.marked)</script></body>"); guardado(v, "$marca-object"); pruebas.runOnMainSync { v.clearCache(true); v.destroy() } }
+        fun prueba(marca: String) { val v = abrir("<body><script src='https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js'></script><script>localStorage.setItem('resultado', '$marca-' + typeof window.jQuery)</script></body>"); guardado(v, "$marca-function"); pruebas.runOnMainSync { v.clearCache(true); v.destroy() } }
         prueba("con")
         try { orden("svc wifi disable"); orden("svc data disable"); hasta { !sale() }; prueba("sin") } finally { orden("svc wifi enable"); orden("svc data enable"); hasta { sale() } }
     }
