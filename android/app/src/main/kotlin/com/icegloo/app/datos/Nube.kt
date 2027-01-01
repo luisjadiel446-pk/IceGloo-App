@@ -63,7 +63,7 @@ class Nube(contexto: Context) {
         get() = ajustes.getBoolean("recordar", true)
         set(valor) = ajustes.edit().putBoolean("recordar", valor).apply()
 
-    private inner class Guardado(private val disco: SessionManager = SettingsSessionManager()) : SessionManager {
+    private inner class Guardado(private val disco: SessionManager = SesionCifrada(ajustes, SettingsSessionManager())) : SessionManager {
         var memoria: UserSession? = null; private set
         override suspend fun saveSession(session: UserSession) { memoria = session; if (recordar) disco.saveSession(session) else disco.deleteSession() }
         override suspend fun loadSession(): UserSession = memoria ?: disco.loadSession().also { memoria = it }

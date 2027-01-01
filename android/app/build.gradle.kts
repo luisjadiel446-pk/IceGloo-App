@@ -7,7 +7,7 @@ plugins {
 
 // La versión se cambia aquí y en windows/ (IceGloo.csproj e instalador.iss): las dos apps llevan la misma. El código para Android sale solo: 3.0.0 → 30000.
 val version = "3.0.0"
-val etapa = "beta 10"
+val etapa = "beta 11"
 val (mayor, menor, parche) = version.split(".").map(String::toInt)
 
 android {
