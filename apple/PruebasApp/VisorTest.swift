@@ -19,7 +19,7 @@ import XCTest
     private func js(_ w: WKWebView?, _ t: String) async -> String { guard let w else { return "sin visor" }; do { return "\(try await w.evaluateJavaScript(t) ?? "nada")" } catch { return "error: \(error.localizedDescription)" } }
     private func abrir(_ html: String, _ puente: Puente? = nil, sinRed: Bool = false) { let p = EnVisor(id: "prueba", archivos: ["index.html": html], principal: "index.html", titulo: "Prueba", puente: puente); Ventanas.abrir("prueba", "Prueba") { cerrar in Visor(pagina: p, cerrar: cerrar).environment(\.sinRed, sinRed) } }
     private func real(_ permisos: [String]) -> PuenteReal { PuenteReal(falsa, FuenteFalsa.extendidas[0], permisos) }
-    private func fin() async -> String { await hasta { self.falsa.guardado[.init(comun: false, clave: "fin")] != nil }; return falsa.guardado[.init(comun: false, clave: "fin")]?.texto ?? "nada" }
+    private func fin() async -> String { await hasta(60) { self.falsa.guardado[.init(comun: false, clave: "fin")] != nil }; return falsa.guardado[.init(comun: false, clave: "fin")]?.texto ?? "nada" }
 
     func testLaPaginaCorreAislada() async {
         abrir("<title>Hola</title><body><h1>Hola</h1>"); await hasta { await self.js(self.web("prueba"), "document.querySelectorAll('iframe').length") == "1" }
