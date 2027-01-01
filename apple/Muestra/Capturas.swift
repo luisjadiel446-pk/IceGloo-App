@@ -13,7 +13,7 @@ import Foundation
                 while m.fase == .cargando { try? await Task.sleep(nanoseconds: 50_000_000) }
                 _ = await m.entrar("ana@correo.com", "x", recordar: true)
                 if pide("version") { await m.mirarVersion("3.0.0 beta 1", VersionFalsa()) }
-                if pide("sinred") { await m.cargar(); try? await Task.sleep(nanoseconds: 2_000_000_000); servidor.sinRed = true; falsa.sinRed = true; await m.cargar() }
+                if pide("sinred") { await m.cargar(); await m.secciones?.taller.cargar().value; try? await Task.sleep(nanoseconds: 1_500_000_000); servidor.sinRed = true; falsa.sinRed = true; await m.cargar() }
             }
         }
         return Mando(m)

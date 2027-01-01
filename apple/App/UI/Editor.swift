@@ -97,36 +97,45 @@ private struct CajaCodigo: UIViewRepresentable {
 private struct CajaCodigo: NSViewRepresentable {
     let nombre: String; let texto: String; let revision: Int; let soloLeer: Bool; let colores: Colores; let mando: MandoEditor; let alCambiar: (String) -> Void
     func makeCoordinator() -> Control { Control() }
-    func makeNSView(context: Context) -> NSScrollView { mando.control = context.coordinator; return context.coordinator.rollo }
-    func updateNSView(_ v: NSScrollView, context: Context) { context.coordinator.poner(self) }
+    func makeNSView(context: Context) -> NSView { mando.control = context.coordinator; return context.coordinator.caja }
+    func updateNSView(_ v: NSView, context: Context) { context.coordinator.poner(self) }
 
     final class Codigo: NSTextView {
         override func insertTab(_ s: Any?) { insertText("  ", replacementRange: selectedRange()) }
         /// La línea nueva empieza con la misma sangría.
         override func insertNewline(_ s: Any?) { let t = string as NSString, l = t.lineRange(for: NSRange(location: selectedRange().location, length: 0)), antes = t.substring(with: NSRange(location: l.location, length: selectedRange().location - l.location)); insertText("\n" + antes.prefix { $0 == " " || $0 == "\t" }, replacementRange: selectedRange()) }
     }
-    final class Regla: NSRulerView {
+    /// Los números a la izquierda y el código al lado. El margen propio de NSScrollView se pinta encima del texto.
+    final class Caja: NSView {
+        let regla: Regla, rollo: NSScrollView
+        init(_ r: Regla, _ s: NSScrollView) { regla = r; rollo = s; super.init(frame: .zero); addSubview(s); addSubview(r) }
+        required init?(coder: NSCoder) { nil }
+        override func layout() { super.layout(); regla.frame = NSRect(x: 0, y: 0, width: Regla.ancho, height: bounds.height); rollo.frame = NSRect(x: Regla.ancho, y: 0, width: max(0, bounds.width - Regla.ancho), height: bounds.height) }
+    }
+    final class Regla: NSView {
+        static let ancho: CGFloat = 44
+        weak var codigo: NSTextView?
         var colores = Colores.noche
         override var isFlipped: Bool { true }
         override func draw(_ r: NSRect) {
-            NSColor(colores.panel).setFill(); bounds.fill(); guard let t = clientView as? NSTextView, let l = t.layoutManager, let caja = t.textContainer else { return }
+            NSColor(colores.panel).setFill(); bounds.fill(); guard let t = codigo, let l = t.layoutManager, let caja = t.textContainer else { return }
             let s = t.string as NSString, a: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular), .foregroundColor: NSColor(colores.suave).withAlphaComponent(0.7)], visible = t.visibleRect
             let g = l.glyphRange(forBoundingRect: visible, in: caja), primero = l.characterIndexForGlyph(at: g.location)
             var n = 1; s.enumerateSubstrings(in: NSRange(location: 0, length: min(primero, s.length)), options: [.byLines, .substringNotRequired]) { _, _, _, _ in n += 1 }
-            func poner(_ n: Int, _ y: CGFloat) { let x = "\(n)" as NSString, m = x.size(withAttributes: a); x.draw(at: NSPoint(x: ruleThickness - m.width - 10, y: y + t.textContainerOrigin.y - visible.minY + (altoCodigo - m.height) / 2), withAttributes: a) }
+            func poner(_ n: Int, _ y: CGFloat) { let x = "\(n)" as NSString, m = x.size(withAttributes: a); x.draw(at: NSPoint(x: Self.ancho - m.width - 10, y: y + t.textContainerOrigin.y - visible.minY + (altoCodigo - m.height) / 2), withAttributes: a) }
             var i = s.lineRange(for: NSRange(location: min(primero, s.length), length: 0)).location; let fin = NSMaxRange(l.characterRange(forGlyphRange: g, actualGlyphRange: nil))
             while i < s.length && i <= fin { let x = s.lineRange(for: NSRange(location: i, length: 0)); poner(n, l.lineFragmentRect(forGlyphAt: l.glyphIndexForCharacter(at: i), effectiveRange: nil).minY); n += 1; i = NSMaxRange(x) }
             if i >= s.length && (s.length == 0 || s.character(at: s.length - 1) == 10) { poner(n, l.extraLineFragmentRect.minY) }
         }
     }
     @MainActor final class Control: NSObject, NSTextViewDelegate, ControlEditor {
-        let rollo = NSScrollView(), codigo: Codigo, regla: Regla; private var de: CajaCodigo?, revision = -1, pintando: Task<Void, Never>?
+        let rollo = NSScrollView(), codigo: Codigo, regla = Regla(frame: .zero), caja: Caja; private var de: CajaCodigo?, revision = -1, pintando: Task<Void, Never>?
         override init() {
             let a = NSTextStorage(), l = NSLayoutManager(), t = NSTextContainer(size: NSSize(width: 1e7, height: 1e7)); a.addLayoutManager(l); l.addTextContainer(t); t.widthTracksTextView = false; t.lineFragmentPadding = 0
-            codigo = Codigo(frame: .zero, textContainer: t); regla = Regla(scrollView: rollo, orientation: .verticalRuler); super.init()
+            codigo = Codigo(frame: .zero, textContainer: t); caja = Caja(regla, rollo); super.init()
             codigo.minSize = .zero; codigo.maxSize = NSSize(width: 1e7, height: 1e7); codigo.isVerticallyResizable = true; codigo.isHorizontallyResizable = true; codigo.autoresizingMask = [.width, .height]; codigo.textContainerInset = NSSize(width: 10, height: 10); codigo.drawsBackground = false; codigo.isRichText = false; codigo.allowsUndo = true; codigo.usesFindBar = true
             codigo.isAutomaticQuoteSubstitutionEnabled = false; codigo.isAutomaticDashSubstitutionEnabled = false; codigo.isAutomaticTextReplacementEnabled = false; codigo.isAutomaticSpellingCorrectionEnabled = false; codigo.isContinuousSpellCheckingEnabled = false; codigo.isGrammarCheckingEnabled = false; codigo.isAutomaticLinkDetectionEnabled = false
-            rollo.documentView = codigo; rollo.hasVerticalScroller = true; rollo.hasHorizontalScroller = true; rollo.autohidesScrollers = true; rollo.drawsBackground = false; rollo.verticalRulerView = regla; rollo.hasVerticalRuler = true; rollo.rulersVisible = true; regla.clientView = codigo; regla.ruleThickness = 44; regla.clipsToBounds = true; codigo.delegate = self
+            rollo.documentView = codigo; rollo.hasVerticalScroller = true; rollo.hasHorizontalScroller = true; rollo.autohidesScrollers = true; rollo.drawsBackground = false; regla.codigo = codigo; regla.clipsToBounds = true; codigo.delegate = self
             rollo.contentView.postsBoundsChangedNotifications = true; NotificationCenter.default.addObserver(self, selector: #selector(seguir), name: NSView.boundsDidChangeNotification, object: rollo.contentView)
         }
         @objc private func seguir() { regla.needsDisplay = true }
