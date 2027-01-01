@@ -39,7 +39,7 @@ final class PantallasTest: XCTestCase {
         }
         if b.exists && b.isHittable { pulsa(b) } else { 
             #if os(macOS)
-            XCTFail("no se puede tocar \(n). Menús: " + (app.menuButtons.allElementsBoundByIndex + app.popUpButtons.allElementsBoundByIndex).prefix(8).map { "[\($0.label)|\($0.title)|\($0.identifier)]" }.joined(), line: linea)
+            XCTFail("no se puede tocar \(n). Parecidos: " + app.windows.firstMatch.debugDescription.split(separator: "\n").filter { $0.contains("Opciones") || $0.contains("MenuButton") || $0.contains("PopUpButton") }.prefix(6).joined(separator: " ~ "), line: linea)
             #else
             XCTFail("no se puede tocar \(n)", line: linea)
             #endif
@@ -88,7 +88,7 @@ final class PantallasTest: XCTestCase {
         #else
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.9)).tap()
         #endif
-        Thread.sleep(forTimeInterval: 0.6); toca("Laberinto de hielo"); foto("10-proyectos"); cerrarHoja(); toca("Probar"); Thread.sleep(forTimeInterval: 3); hay("Mi sitio", 30); foto("11-visor"); cerrarPagina()
+        Thread.sleep(forTimeInterval: 0.6); toca("Laberinto de hielo"); foto("10-proyectos"); cerrarHoja(); toca("Probar"); Thread.sleep(forTimeInterval: 3); XCTAssertTrue(app.webViews.buttons["Contar"].waitForExistence(timeout: 30), "la página se ve"); foto("11-visor"); cerrarPagina()
         ir("Termux"); hay("Pide permiso"); foto("12-termux"); toca("Cómo conectar"); foto("13-guia-termux"); cerrarHoja()
         ir("Grupos"); foto("14-grupos"); toca("Estudio Norte"); foto("15-grupo", 1.2); toca("Miembros"); foto("16-miembros"); toca("Proyectos"); foto("16-proyectos-grupo"); toca("Ver todos los grupos")
         ir("Inicio"); toca("Actualizar"); foto("17-inicio")

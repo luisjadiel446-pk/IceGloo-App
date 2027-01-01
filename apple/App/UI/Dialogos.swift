@@ -78,7 +78,7 @@ struct Opcion: Identifiable { let id = UUID(); var texto: String; var icono: Dib
 struct MenuPuntos: View {
     let descripcion: String; let opciones: [Opcion]; var icono = Dibujo.puntos
     init(_ d: String, _ o: [Opcion], icono: Dibujo = .puntos) { descripcion = d; opciones = o; self.icono = icono }
-    var body: some View { if !opciones.isEmpty { Menu { ForEach(opciones) { o in Button(o.texto, role: o.peligro ? .destructive : nil, action: o.alPulsar) } } label: { CaraIcono(icono: icono).contentShape(Circle()) }.menuStyle(.button).buttonStyle(Encima(forma: AnyShape(Circle()))).menuIndicator(.hidden).fixedSize().accessibilityLabel(descripcion).help(descripcion) } }
+    var body: some View { if !opciones.isEmpty { Menu { ForEach(opciones) { o in Button(o.texto, role: o.peligro ? .destructive : nil, action: o.alPulsar) } } label: { CaraIcono(icono: icono).contentShape(Circle()).accessibilityElement().accessibilityLabel(descripcion) }.menuStyle(.button).buttonStyle(Encima(forma: AnyShape(Circle()))).menuIndicator(.hidden).fixedSize().accessibilityLabel(descripcion).help(descripcion) } }
 }
 /// Un campo que se elige de una lista.
 struct Elegir<V: Hashable>: View {
