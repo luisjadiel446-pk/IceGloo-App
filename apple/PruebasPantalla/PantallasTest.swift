@@ -4,7 +4,7 @@ import XCTest
 final class PantallasTest: XCTestCase {
     private var app: XCUIApplication!
     override func setUp() { continueAfterFailure = true }
-    @MainActor private func abrir(_ opciones: String...) { app = XCUIApplication(); app.launchArguments = opciones.map { "-" + $0 } + ["-ApplePersistenceIgnoreState", "YES"]; app.launch() }
+    @MainActor private func abrir(_ opciones: String...) { app = XCUIApplication(); app.launchArguments = (opciones + ["ApplePersistenceIgnoreState"]).flatMap { ["-" + $0, "YES"] }; app.launch() }
     @MainActor private func foto(_ n: String, _ espera: Double = 0.8) {
         Thread.sleep(forTimeInterval: espera)
         #if os(macOS)
@@ -14,7 +14,11 @@ final class PantallasTest: XCTestCase {
         #endif
         let a = XCTAttachment(screenshot: s, quality: .medium); a.name = n; a.lifetime = .keepAlways; add(a)
     }
-    @MainActor private func boton(_ n: String) -> XCUIElement { let q = app.buttons.matching(NSPredicate(format: "label == %@", n)); return q.count > 0 ? q.element(boundBy: q.count - 1) : app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", n)).firstMatch }
+    @MainActor private func boton(_ n: String) -> XCUIElement { let q = app.buttons.matching(NSPredicate(format: "label == %@", n)); if q.count > 0 { return q.element(boundBy: q.count - 1) }
+        #if os(macOS)
+        for m in [app.menuButtons, app.popUpButtons] { let x = m.matching(NSPredicate(format: "label == %@ OR title == %@", n, n)).firstMatch; if x.exists { return x } }
+        #endif
+        return app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", n)).firstMatch }
     @MainActor private func pulsa(_ b: XCUIElement) {
         #if os(macOS)
         b.click()
