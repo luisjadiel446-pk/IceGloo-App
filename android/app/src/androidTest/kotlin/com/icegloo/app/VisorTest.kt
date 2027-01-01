@@ -48,11 +48,12 @@ class VisorTest {
     /** Lo que una página carga de internet sigue estando al quitar la conexión. */
     @Test fun loYaAbiertoFuncionaSinConexion() {
         fun orden(t: String) { android.os.ParcelFileDescriptor.AutoCloseInputStream(pruebas.uiAutomation.executeShellCommand(t)).use { it.readBytes() } }
-        fun sale() = runCatching { java.net.Socket().use { it.connect(java.net.InetSocketAddress("cdn.jsdelivr.net", 443), 3000) } }.isSuccess
+        fun sale() = runCatching { (java.net.URL("https://cdn.jsdelivr.net/npm/jquery@3.7.1/package.json").openConnection() as java.net.HttpURLConnection).run { connectTimeout = 3000; readTimeout = 3000; useCaches = false; try { responseCode } finally { disconnect() } } }.isSuccess
         fun hasta(listo: () -> Boolean) { for (i in 1..40) { if (listo()) return; Thread.sleep(1000) }; org.junit.Assert.fail("la conexión no ha cambiado") }
         fun prueba(marca: String) { val v = abrir("<body><script src='https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js'></script><script>localStorage.setItem('resultado', '$marca-' + typeof window.jQuery)</script></body>"); guardado(v, "$marca-function"); pruebas.runOnMainSync { v.clearCache(true); v.destroy() } }
         prueba("con")
-        try { orden("svc wifi disable"); orden("svc data disable"); hasta { !sale() }; prueba("sin") } finally { orden("svc wifi enable"); orden("svc data enable"); hasta { sale() } }
+        // En algún emulador apagar wifi y datos no basta: el proxy que no existe corta lo que quede.
+        try { orden("svc wifi disable"); orden("svc data disable"); orden("settings put global http_proxy 127.0.0.1:9"); hasta { !sale() }; prueba("sin") } finally { orden("settings put global http_proxy :0"); orden("svc wifi enable"); orden("svc data enable"); hasta { sale() } }
     }
     /** Sin sesión, una extensión abierta desde su icono lleva a entrar en IceGloo. */
     @Test fun desdeSuIconoPideEntrar() {
