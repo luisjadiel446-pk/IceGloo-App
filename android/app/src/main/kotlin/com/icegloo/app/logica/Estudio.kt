@@ -50,7 +50,7 @@ private val REGLAS: Map<String, Pair<Regex, List<Tinta>>> = run {
     val css = Regex("""(/\*[\s\S]*?(?:\*/|$))|($COMILLAS)|(@[\w-]+|[.#][A-Za-z][\w-]*+(?=[^;{}]{0,300}\{))|((?<![\w-])[\w-]++(?=\s{0,20}:[^{}]{0,300}[;}]))|(#[0-9a-fA-F]{3,8}\b|\b\d[\w.%]*)""") to listOf(Tinta.COMENTARIO, Tinta.TEXTO, Tinta.ETIQUETA, Tinta.ATRIBUTO, Tinta.NUMERO)
     val json = Regex("""("(?:\\.|[^"\\\n])*+"(?=\s{0,20}:))|($COMILLAS)|\b(true|false|null)\b|(-?$CIFRA)""") to listOf(Tinta.ATRIBUTO, Tinta.TEXTO, Tinta.PALABRA, Tinta.NUMERO)
     val py = Regex("""(#[^\n]*)|("{3}[\s\S]*?(?:"{3}|$)|$COMILLAS)|\b($PALABRAS_PY)\b|($CIFRA)""") to listOf(Tinta.COMENTARIO, Tinta.TEXTO, Tinta.PALABRA, Tinta.NUMERO)
-    val md = Regex("""(?m)(^#{1,6} [^\n]*)|(`[^`\n]*`)|(\[[^\]\n]*]\([^)\n]*\))""") to listOf(Tinta.ETIQUETA, Tinta.TEXTO, Tinta.ATRIBUTO)
+    val md = Regex("""(?m)(^#{1,6} [^\n]*)|(`[^`\n]*`)|(\[[^\]\n]{0,300}]\([^)\n]{0,2000}\))""") to listOf(Tinta.ETIQUETA, Tinta.TEXTO, Tinta.ATRIBUTO)
     mapOf("js" to js, "mjs" to js, "ts" to js, "html" to html, "htm" to html, "svg" to html, "xml" to html, "css" to css, "json" to json, "py" to py, "md" to md)
 }
 /** A partir de aquí colorear haría lenta la escritura. */
@@ -59,7 +59,9 @@ const val MAXIMO_COLOREADO = 40_000
 fun colorear(texto: String, nombre: String): List<Tramo> {
     val (regla, tintas) = REGLAS[extension(nombre)] ?: return emptyList()
     if (texto.length > MAXIMO_COLOREADO) return emptyList()
-    return regla.findAll(texto).mapNotNull { hallado ->
+    // Lo que no dé tiempo se queda sin color: nunca frena la escritura.
+    val fin = System.nanoTime() + 400_000_000
+    return regla.findAll(texto).takeWhile { System.nanoTime() < fin }.mapNotNull { hallado ->
         val i = tintas.indices.firstOrNull { hallado.groups[it + 1] != null } ?: return@mapNotNull null
         hallado.groups[i + 1]!!.range.let { Tramo(it.first, it.last + 1, tintas[i]) }
     }.toList()

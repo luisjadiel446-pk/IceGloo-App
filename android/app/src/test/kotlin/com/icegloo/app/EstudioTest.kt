@@ -30,7 +30,7 @@ class EstudioTest {
         colorear(t, "a.html").forEach { assertTrue(it.desde >= fin && it.hasta <= t.length && it.hasta > it.desde); fin = it.hasta }
         assertTrue(fin > 0); assertTrue(colorear("x".repeat(50_000), "a.js").isEmpty())
     }
-    @Test(timeout = 5000) fun `un texto retorcido no cuelga el editor`() { listOf("a.js", "a.css", "a.html", "a.py", "a.json").forEach { colorear("\"\\".repeat(19_000), it); colorear("<!--".repeat(9_000), it); colorear("/*".repeat(19_000), it); listOf("a", ".a", "\"", " ", "a:", "a=", "<a ", "`", "[", "{", "'\\").forEach { t -> colorear(t.repeat(39_000 / t.length), it) } } }
+    @Test(timeout = 5000) fun `un texto retorcido no cuelga el editor`() { listOf("a.js", "a.css", "a.html", "a.py", "a.json", "a.md").forEach { for (x in listOf("[", "a:", "`", "<a ")) colorear(x.repeat(39_000 / x.length), it); colorear("\"\\".repeat(19_000), it); colorear("<!--".repeat(9_000), it); colorear("/*".repeat(19_000), it); listOf("a", ".a", "\"", " ", "a:", "a=", "<a ", "`", "[", "{", "'\\").forEach { t -> colorear(t.repeat(39_000 / t.length), it) } } }
     @Test fun `cada cosa lleva su color`() {
         fun de(t: String, n: String) = colorear(t, n).map { t.substring(it.desde, it.hasta) to it.tinta }
         assertEquals(listOf(".a" to Tinta.ETIQUETA, "color" to Tinta.ATRIBUTO, "#fff" to Tinta.NUMERO), de(".a { color: #fff; }", "a.css"))
