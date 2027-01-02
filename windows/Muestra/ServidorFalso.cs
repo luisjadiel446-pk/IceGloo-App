@@ -42,7 +42,7 @@ public class ServidorFalso : HttpMessageHandler
         _ when ruta.EndsWith("/factors") => (200, """{"id":"f1","totp":{"secret":"JBSWY3DPEHPK3PXP","uri":"otpauth://totp/IceGloo:ana@correo.com?secret=JBSWY3DPEHPK3PXP&issuer=IceGloo"}}"""),
         _ when ruta.Contains("/auth/v1/user") => (200, Usuario),
         _ when metodo != "GET" && ruta.Contains("/rpc/my_sessions") => (200, $$"""[{"id":"s1","device":"IceGloo/3.0.0 (Windows 11; HP Pavilion)","seen_at":"{{Hace(20)}}","is_current":true},{"id":"s2","device":"IceGloo/3.0.0 (Android 15; Pixel 8)","seen_at":"{{Hace(9000)}}","is_current":false}]"""),
-        _ when ruta.Contains("/rpc/my_credits") => (200, """{"pro":true,"limit":3000,"left":2611.5,"renews":"2027-02-01","prices":{"apk":60,"windows":40,"ia":0.1,"store":5,"store_mb":2},"use":[{"kind":"apk","uses":3,"credits":180},{"kind":"store","uses":2,"credits":112},{"kind":"ia","uses":965,"credits":96.5}]}"""),
+        _ when ruta.Contains("/rpc/my_credits") => (200, """{"pro":true,"limit":3000,"left":2611.5,"renews":"2027-02-01","prices":{"apk":60,"windows":40,"ia":0.1,"store":5,"store_mb":1},"use":[{"kind":"apk","uses":3,"credits":180},{"kind":"store","uses":2,"credits":112},{"kind":"ia","uses":965,"credits":96.5}]}"""),
         _ when ruta.Contains("/rpc/my_storage") => (200, "1395864371"),
         _ when ruta.Contains("/rpc/username_available") => (200, "true"),
         _ when metodo != "GET" => (204, ""),

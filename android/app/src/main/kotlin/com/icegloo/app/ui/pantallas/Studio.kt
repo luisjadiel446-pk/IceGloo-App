@@ -202,7 +202,7 @@ fun FormularioStore(anterior: Publicacion?, nombre: String, apk: Boolean, ocupad
     ElegirIcono(icono != null) { bytes -> if (bytes == null) fallo = "No se pudo leer esa imagen." else icono = bytes }
     if (apk) Text("Los APK y programas los revisa administración antes de aparecer en la Store.", color = c.suave, style = Letra.menor)
     AvisoLinea(fallo?.let { Aviso(it, true) } ?: aviso?.takeIf { it.error })
-    Text("Gasta 5 créditos y 2 más por cada MB.", color = LocalColores.current.suave, style = Letra.menor)
+    Text("Gasta 5 créditos y 1 más por cada MB.", color = LocalColores.current.suave, style = Letra.menor)
     Boton(if (anterior != null) "Actualizar" else if (apk) "Enviar a revisión" else "Publicar", Modifier.fillMaxWidth(), ocupado = ocupado) { if (titulo.isBlank()) fallo = "Escribe un nombre." else { fallo = null; enviar(Ficha(titulo.trim(), descripcion.trim(), categoria, version.trim(), orientacion, completa), icono) } }
 }
 
