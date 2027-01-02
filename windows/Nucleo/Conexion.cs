@@ -47,7 +47,7 @@ public enum EstadoSesion { Cargando, Fuera, Dentro, SinRed }
 public sealed class Conexion : IDisposable
 {
     public static readonly JsonSerializerOptions Formato = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, NumberHandling = JsonNumberHandling.AllowReadingFromString };
-    readonly HttpClient http;
+    readonly HttpClient http, largo;
     readonly IRecuerdo guardado;
     readonly SemaphoreSlim renovando = new(1, 1);
     readonly TimeProvider reloj;
@@ -62,10 +62,12 @@ public sealed class Conexion : IDisposable
     public Conexion(IRecuerdo guardado, string agente, HttpMessageHandler? tubo = null, TimeProvider? reloj = null)
     {
         this.guardado = guardado; this.reloj = reloj ?? TimeProvider.System;
-        http = new HttpClient(tubo ?? new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(20), PooledConnectionLifetime = TimeSpan.FromMinutes(5), AutomaticDecompression = DecompressionMethods.All }) { Timeout = TimeSpan.FromMinutes(2) };
+        tubo ??= new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(20), PooledConnectionLifetime = TimeSpan.FromMinutes(5), AutomaticDecompression = DecompressionMethods.All };
+        http = new HttpClient(tubo) { Timeout = TimeSpan.FromMinutes(2) };
+        largo = new HttpClient(tubo, disposeHandler: false) { Timeout = TimeSpan.FromMinutes(15) }; // 50 MB con una conexión lenta
         http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", agente);
     }
-    public void Dispose() => http.Dispose();
+    public void Dispose() { largo.Dispose(); http.Dispose(); }
 
     // ---- Peticiones ----
     async Task<string> Enviar(HttpMethod metodo, string url, HttpContent? cuerpo, string? token, params (string, string)[] cabeceras)
@@ -134,6 +136,18 @@ public sealed class Conexion : IDisposable
     {
         var c = new ByteArrayContent(datos); c.Headers.ContentType = MediaTypeHeaderValue.Parse(tipo); return c;
     }, ("Cache-Control", "max-age=3600"), ("x-upsert", "false"));
+    /// <summary>Sube a un enlace ya firmado de otro servidor: aquí no se manda nunca la sesión.</summary>
+    public async Task SubirFirmado(string enlace, byte[] datos, IReadOnlyDictionary<string, string> cabeceras)
+    {
+        using var peticion = new HttpRequestMessage(HttpMethod.Put, enlace) { Content = new ByteArrayContent(datos) };
+        foreach (var (nombre, valor) in cabeceras) if (!peticion.Headers.TryAddWithoutValidation(nombre, valor)) peticion.Content.Headers.TryAddWithoutValidation(nombre, valor);
+        try
+        {
+            using var respuesta = await largo.SendAsync(peticion);
+            if (!respuesta.IsSuccessStatusCode) throw new Explicado("No se pudo subir el archivo. Inténtalo de nuevo.");
+        }
+        catch (TaskCanceledException e) { throw new HttpRequestException("El servidor tarda demasiado.", e); }
+    }
     public Task BorrarArchivos(string cubo, IReadOnlyCollection<string> rutas) => Pedir(HttpMethod.Delete, $"/storage/v1/object/{cubo}", new { prefixes = rutas });
     public static string EnlacePublico(string cubo, string ruta) => $"{Servidor.Url}/storage/v1/object/public/{cubo}/{string.Join("/", ruta.Split('/').Select(Uri.EscapeDataString))}";
 

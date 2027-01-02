@@ -77,13 +77,12 @@ public class FuenteNube(Conexion sb) : IFuente
         var carpeta = $"{Yo}/{Guid.NewGuid()}";
         var subidos = new List<string>();
         var windows = proyecto == null && principal.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
-        var (final, tipo) = proyecto != null ? ("", "text/plain;charset=utf-8") : windows ? (".exe", "application/vnd.microsoft.portable-executable") : (".apk", "application/vnd.android.package-archive");
         async Task Subir(string ruta, byte[] datos, string clase) { await sb.Subir("store", ruta, datos, clase); subidos.Add(ruta); }
         try
         {
             // La ruta usa un número para admitir cualquier nombre; el nombre real queda en la base.
             var lista = new List<Archivo>();
-            foreach (var (nombre, datos) in archivos.OrderByDescending(a => a.Nombre == principal)) { var ruta = $"{carpeta}/{lista.Count}{final}"; await Subir(ruta, datos, tipo); lista.Add(new(nombre, ruta)); }
+            foreach (var (nombre, datos) in archivos.OrderByDescending(a => a.Nombre == principal)) { var ruta = $"{carpeta}/{lista.Count}"; if (proyecto != null) await Subir(ruta, datos, "text/plain;charset=utf-8"); else ruta = await SubirApp(windows ? "exe" : "apk", datos); lista.Add(new(nombre, ruta)); }
             var imagenes = anterior?.Images ?? [];
             if (icono != null) { await Subir($"{carpeta}/icon", icono, "image/png"); imagenes = [$"{carpeta}/icon"]; }
             var fila = new
@@ -98,13 +97,21 @@ public class FuenteNube(Conexion sb) : IFuente
         catch { await Limpiar(subidos); throw; }
         if (anterior != null) await Limpiar([.. (anterior.Files ?? []).Select(a => a.Path), .. icono != null ? anterior.Images ?? [] : []]);
     }
+    record Sitio(string Path, string Url, Dictionary<string, string> Headers);
+    // Los APK y EXE van a R2, con un enlace que solo admite este archivo. Los que sobran los borra el servidor.
+    async Task<string> SubirApp(string clase, byte[] datos)
+    {
+        var sitio = Como<Sitio>((await Funcion("store-files", new { kind = clase, size = datos.Length }))["result"]);
+        await sb.SubirFirmado(sitio.Url, datos, sitio.Headers);
+        return sitio.Path;
+    }
     // Lo publicado ya está bien aunque queden restos de lo anterior.
     async Task Limpiar(IReadOnlyCollection<string> rutas) { if (rutas.Count > 0) try { await sb.BorrarArchivos("store", rutas); } catch (Exception e) when (e is ErrorServidor or HttpRequestException) { } }
     public async Task Retirar(Publicacion p) { await sb.Borrar("store_items", $"id=eq.{p.Id}"); await Limpiar([.. (p.Files ?? []).Select(a => a.Path), .. p.Images ?? []]); }
     public Task Puntuar(string id, int estrellas) => sb.Unir("store_ratings", new { item_id = id, user_id = Yo, stars = estrellas });
     public Task AnotarUso(string id) => sb.Rpc("store_download", new { p_id = id });
     public Task<Uso[]> Usos() => sb.Rpc<Uso[]>("store_daily", new { });
-    public string EnlaceArchivo(string ruta) => Conexion.EnlacePublico("store", ruta);
+    public string EnlaceArchivo(string ruta) => ruta.EndsWith(".apk", StringComparison.Ordinal) || ruta.EndsWith(".exe", StringComparison.Ordinal) ? $"{Servidor.Url}/functions/v1/store-files/{ruta}" : Conexion.EnlacePublico("store", ruta);
     public async Task<Dictionary<string, string>> Leer(Publicacion p)
     {
         var archivos = await Task.WhenAll((p.Files ?? []).Select(async a => (a.Name, Texto: System.Text.Encoding.UTF8.GetString(await Bajar(EnlaceArchivo(a.Path))))));

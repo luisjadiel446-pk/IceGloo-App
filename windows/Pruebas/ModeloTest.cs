@@ -70,6 +70,16 @@ public class ModeloTest : ConReloj
         Assert.ThrowsAny<Exception>(() => Espera(f.Publicar(new("T", "", "web", ""), [1], null, "p1", "index.html", [("a.css", [1]), ("index.html", [2])])));
         Assert.Equal(3, s.Pedidos.Count(p => p.StartsWith("POST /storage/"))); Assert.Contains("DELETE /storage/v1/object/store", s.Pedidos); Assert.Contains("/2\"", s.Cuerpos[^1].Replace("icon", "2")); Assert.NotNull(m);
     }
+    [Fact] public void Las_apps_de_la_Store_suben_a_R2_sin_mandar_la_sesion()
+    {
+        Assert.NotNull(Dentro()); var c = new Conexion(caja, "x", s, Reloj); Espera(c.Empezar()); var f = new FuenteNube(c); s.Pedidos.Clear(); s.Cabeceras.Clear(); s.Cuerpos.Clear();
+        s.Reglas["/functions/v1/store-files"] = () => (200, """{"result":{"path":"yo/v1/0.exe","url":"https://r2.ejemplo.invalid/subir?firma=1","headers":{"Content-Type":"application/vnd.microsoft.portable-executable","If-None-Match":"*"}}}"""); s.Reglas["PUT /subir"] = () => (200, ""); s.Reglas["POST /rest/v1/store_items"] = () => (201, """[{"id":"n"}]""");
+        Espera(f.Publicar(new("T", "", "web", ""), null, null, null, "Mi app.exe", [("Mi app.exe", [1, 2, 3])]));
+        Assert.Equal(["POST /functions/v1/store-files", "PUT /subir?firma=1", "POST /rest/v1/store_items?select=id"], s.Pedidos); Assert.Equal("""{"kind":"exe","size":3}""", s.Cuerpos[0]); Assert.Contains("yo/v1/0.exe", s.Cuerpos[2]);
+        Assert.StartsWith("r2.ejemplo.invalid", s.Cabeceras[1]); Assert.DoesNotContain("Bearer", s.Cabeceras[1]); Assert.DoesNotContain("apikey", s.Cabeceras[1]); Assert.Contains("If-None-Match: *", s.Cabeceras[1]); Assert.Contains("Content-Type: application/vnd.microsoft.portable-executable", s.Cabeceras[1]); Assert.Contains("Bearer", s.Cabeceras[0]);
+        Assert.Equal(Servidor.Url + "/functions/v1/store-files/yo/v1/0.exe", f.EnlaceArchivo("yo/v1/0.exe")); Assert.Contains("/storage/v1/object/public/store/yo/v1/0", f.EnlaceArchivo("yo/v1/0"));
+        s.Reglas["PUT /subir"] = () => (412, ""); s.Pedidos.Clear(); Assert.ThrowsAny<Exception>(() => Espera(f.Publicar(new("T", "", "web", ""), null, null, null, "a.exe", [("a.exe", [1])]))); Assert.DoesNotContain(s.Pedidos, p => p.Contains("store_items"));
+    }
     [Fact] public void La_clave_publica_solo_va_a_su_servidor_y_la_sesion_siempre_por_https()
     {
         Assert.StartsWith("https://", Servidor.Url); Assert.StartsWith("https://", Servidor.Mcp); Assert.StartsWith("sb_publishable_", Servidor.Clave);

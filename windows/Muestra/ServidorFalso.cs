@@ -14,6 +14,8 @@ public class ServidorFalso : HttpMessageHandler
 {
     public List<string> Pedidos { get; } = [];
     public List<string> Cuerpos { get; } = [];
+    /// <summary>Cabeceras de cada pedido, para comprobar a quién se le manda la sesión.</summary>
+    public List<string> Cabeceras { get; } = [];
     /// <summary>Respuestas que mandan sobre las normales: método y trozo de la dirección.</summary>
     public Dictionary<string, Func<(int Codigo, string Texto)>> Reglas { get; } = [];
     public bool SinRed { get; set; }
@@ -59,7 +61,7 @@ public class ServidorFalso : HttpMessageHandler
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage peticion, CancellationToken corte)
     {
         var ruta = peticion.RequestUri!.PathAndQuery; var linea = $"{peticion.Method} {ruta}";
-        Pedidos.Add(linea); Cuerpos.Add(peticion.Content == null ? "" : await peticion.Content.ReadAsStringAsync(corte));
+        Pedidos.Add(linea); Cabeceras.Add(peticion.RequestUri.Host + " " + peticion.Headers + peticion.Content?.Headers); Cuerpos.Add(peticion.Content == null ? "" : await peticion.Content.ReadAsStringAsync(corte));
         if (Tarda > 0) await Task.Delay(Tarda + Pedidos.Count * 37 % Tarda, corte);
         if (SinRed) throw new HttpRequestException("Unable to resolve host");
         var regla = Reglas.FirstOrDefault(r => linea.Contains(r.Key)).Value;

@@ -12,14 +12,18 @@ import io.github.jan.supabase.storage.storage
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsBytes
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.content.ByteArrayContent
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
@@ -39,6 +43,7 @@ import java.util.UUID
 @Serializable private data class Ficho(@SerialName("client_id") val cliente: String? = null, @SerialName("client_name") val nombre: String? = null)
 @Serializable private data class AgenteApi(@SerialName("client_id") val cliente: String, val provider: String, val model: String, @SerialName("last_error") val fallo: String? = null)
 @Serializable private data class Puesto(@SerialName("client_id") val cliente: String, val alias: String, val role: String = "", val coordinator: Boolean = false, @SerialName("project_id") val proyecto: String? = null)
+@Serializable private data class Sitio(val path: String, val url: String, val headers: Map<String, String>)
 @Serializable private data class Archivos(val files: Map<String, String>)
 @Serializable private data class Auto(val auto: Boolean)
 
@@ -118,8 +123,9 @@ class FuenteNube(private val sb: SupabaseClient) : Fuente {
         try {
             // La ruta usa un número para admitir cualquier nombre; el nombre real queda en la base.
             val lista = archivos.sortedByDescending { it.first == principal }.mapIndexed { i, (nombre, bytes) ->
-                val ruta = "$carpeta/$i" + when { proyecto != null -> ""; windows -> ".exe"; else -> ".apk" }
-                cubo.upload(ruta, bytes) { contentType = ContentType.parse(when { proyecto != null -> "text/plain;charset=utf-8"; windows -> "application/vnd.microsoft.portable-executable"; else -> "application/vnd.android.package-archive" }) }
+                if (proyecto == null) return@mapIndexed Archivo(nombre, subirApp(if (windows) "exe" else "apk", bytes))
+                val ruta = "$carpeta/$i"
+                cubo.upload(ruta, bytes) { contentType = ContentType.parse("text/plain;charset=utf-8") }
                 subidos += ruta
                 Archivo(nombre, ruta)
             }
@@ -140,13 +146,21 @@ class FuenteNube(private val sb: SupabaseClient) : Fuente {
         }
         if (anterior != null) limpiar(anterior.files.map { it.path } + if (icono != null) anterior.images else emptyList())
     }
+    /** Los APK y EXE van a R2, con un enlace que solo admite este archivo. Los que sobran los borra el servidor. */
+    private suspend fun subirApp(clase: String, datos: ByteArray): String {
+        val sitio = funcion("store-files") { put("kind", clase); put("size", datos.size) }.jsonObject.getValue("result").como<Sitio>()
+        // Es otro servidor: aquí no se manda nunca la sesión.
+        val r = http.put(sitio.url) { timeout { requestTimeoutMillis = 900_000 }; sitio.headers.forEach { (n, v) -> if (!n.equals("Content-Type", true)) header(n, v) }; setBody(ByteArrayContent(datos, sitio.headers["Content-Type"]?.let(ContentType::parse))) }
+        if (!r.status.isSuccess()) throw Explicado("No se pudo subir el archivo. Inténtalo de nuevo.")
+        return sitio.path
+    }
     // Lo publicado ya está bien aunque queden restos de lo anterior.
     private suspend fun limpiar(rutas: List<String>) { if (rutas.isNotEmpty()) try { sb.storage.from("store").delete(rutas) } catch (e: CancellationException) { throw e } catch (_: Exception) {} }
     override suspend fun retirar(p: Publicacion) { sb.from("store_items").delete { filter { eq("id", p.id) } }; limpiar(p.files.map { it.path } + p.images) }
     override suspend fun puntuar(id: String, estrellas: Int) { sb.from("store_ratings").upsert(buildJsonObject { put("item_id", id); put("user_id", yo); put("stars", estrellas) }) }
     override suspend fun anotarUso(id: String) { sb.postgrest.rpc("store_download", buildJsonObject { put("p_id", id) }) }
     override suspend fun usos() = sb.postgrest.rpc("store_daily").decodeList<Uso>()
-    override fun enlaceArchivo(ruta: String) = sb.storage.from("store").publicUrl(ruta)
+    override fun enlaceArchivo(ruta: String) = if (ruta.endsWith(".apk") || ruta.endsWith(".exe")) "${BuildConfig.SUPABASE_URL}/functions/v1/store-files/$ruta" else sb.storage.from("store").publicUrl(ruta)
     override suspend fun leer(p: Publicacion): Map<String, String> = coroutineScope { p.files.map { a -> async { a.name to bajar(enlaceArchivo(a.path)).decodeToString() } }.awaitAll().toMap() }
     override suspend fun bajar(enlace: String): ByteArray {
         val r: HttpResponse = http.get(enlace)
