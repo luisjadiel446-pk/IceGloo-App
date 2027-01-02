@@ -19,7 +19,7 @@ public sealed partial class Marco : Grid
     [
         new(Ruta.Inicio, "Inicio", Iconos.Inicio, "Resumen de tu espacio"), new(Ruta.Studio, "Studio", Iconos.Studio, "Edita tus proyectos"), new(Ruta.Termux, "Termux", Iconos.Termux, "Terminal y permisos de las IA"), new(Ruta.Grupos, "Grupos", Iconos.Grupos, "Espacios compartidos y chat"),
         new(Ruta.Store, "Store", Iconos.Store, "Páginas, juegos y programas"), new(Ruta.Extensiones, "Extensiones", Iconos.Pieza, "Agregados para tu IceGloo"), new(Ruta.Chat, "Chat IA", Iconos.Chat, "Habla con tu equipo de IA"), new(Ruta.Conectores, "Conectores", Iconos.Conectores, "Conecta Claude, Gemini y más"), new(Ruta.Colaborar, "Colaborar", Iconos.Colaborar, "Proyectos Team"),
-        new(Ruta.Biblioteca, "Biblioteca", Iconos.Biblioteca, "Analíticas, historial y piezas"), new(Ruta.Novedades, "Novedades", Iconos.Novedades, "Qué ha cambiado"), new(Ruta.Planes, "Planes", Iconos.Planes, "Creador, Equipo y Dev"), new(Ruta.Ajustes, "Ajustes", Iconos.Ajustes, "Cuenta, seguridad y aspecto"), new(Ruta.Admin, "Administración", Iconos.Admin, "Moderación y registro"),
+        new(Ruta.Biblioteca, "Biblioteca", Iconos.Biblioteca, "Analíticas, historial y piezas"), new(Ruta.Novedades, "Novedades", Iconos.Novedades, "Qué ha cambiado"), new(Ruta.Planes, "Planes", Iconos.Planes, "Tus créditos y los planes"), new(Ruta.Ajustes, "Ajustes", Iconos.Ajustes, "Cuenta, seguridad y aspecto"), new(Ruta.Admin, "Administración", Iconos.Admin, "Moderación y registro"),
     ];
     const double Alto = 42; static Ruta actual = Ruta.Inicio; static Modelo? de;
     readonly Modelo m; readonly Dato<Ruta> ruta; readonly Dato<bool> estrecho = new(false); readonly Grid hueco = new(); readonly ColumnDefinition lado = new() { Width = new(236) };
@@ -63,7 +63,7 @@ public sealed partial class Marco : Grid
         FrameworkElement p = m.SinRed && conRed.Contains(actual) ? EnPagina(Tarjeta(Columna(8, Icono(Iconos.SinRed, 28, C.Acento).AlInicio(), Texto(Sitios.First(x => x.Ruta == actual).Nombre + " necesita conexión", Letra.Fuerte), Texto("Volverá sola cuando tengas internet. Mientras, puedes seguir en Studio, en tus extensiones y en las páginas que ya habías abierto.", color: C.Suave))).Con(t => t.VerticalAlignment = VerticalAlignment.Top)) : actual switch
         {
             Ruta.Studio => new Studio(s.Taller, s.Extensiones, m.Cuenta?.Admin == true, m.Cuenta?.Crea == true), Ruta.Termux => Pantallas.Termux(s.Termux), Ruta.Grupos => Pantallas.Grupos(s.Grupos), Ruta.Store => Pantallas.Store(s.Tienda, s.Extensiones, m.Cuenta?.Admin == true), Ruta.Extensiones => Pantallas.ExtensionesPagina(s.Extensiones, m.Cuenta?.Admin == true, m.Cuenta?.Crea == true), Ruta.Chat => Pantallas.ChatIA(s.Equipo, s.Termux), Ruta.Conectores => Pantallas.Conectores(s.Conectores),
-            Ruta.Colaborar => Pantallas.Colaborar(s.Colaborar), Ruta.Biblioteca => Pantallas.Biblioteca(s.Biblioteca), Ruta.Novedades => Pantallas.Novedades(), Ruta.Planes => Pantallas.Planes(), Ruta.Ajustes => Pantallas.Ajustes(m), Ruta.Admin => Pantallas.Administracion(s.Admin), _ => Pantallas.Inicio(m),
+            Ruta.Colaborar => Pantallas.Colaborar(s.Colaborar), Ruta.Biblioteca => Pantallas.Biblioteca(s.Biblioteca), Ruta.Novedades => Pantallas.Novedades(), Ruta.Planes => Pantallas.Planes(m), Ruta.Ajustes => Pantallas.Ajustes(m), Ruta.Admin => Pantallas.Administracion(s.Admin), _ => Pantallas.Inicio(m),
         };
         if (Mueve) { p.Opacity = 0; p.OpacityTransition = new() { Duration = TimeSpan.FromMilliseconds(160) }; p.Loaded += (_, _) => p.Opacity = 1; }
         hueco.Children.Add(p);
@@ -100,7 +100,8 @@ public sealed partial class Marco : Grid
         });
         var cabeza = new Zona(estrecho, () => estrecho.V ? Marca(34).AlCentro() : Fila(11, Marca(34), Columna(0, Texto("IceGloo", Letra.Seccion), Texto("Beta", Letra.Etiqueta, C.Suave))).Margen(18)) { Height = 64 };
         var rollo = Desplazable(new Grid { Children = { luz, lista }, Margin = new(0, 6, 0, 16) }); SetRow(rollo, 1);
-        var g = new Grid { RowDefinitions = { new() { Height = GridLength.Auto }, new() }, Children = { cabeza, rollo } }; AutomationProperties.SetLandmarkType(g, AutomationLandmarkType.Navigation);
+        var creditos = new Zona([m, estrecho], () => estrecho.V ? null : Pantallas.CreditosLateral(m)); SetRow(creditos, 2);
+        var g = new Grid { RowDefinitions = { new() { Height = GridLength.Auto }, new(), new() { Height = GridLength.Auto } }, Children = { cabeza, rollo, creditos } }; AutomationProperties.SetLandmarkType(g, AutomationLandmarkType.Navigation);
         return new Border { Child = g, Background = B(C.Panel, C.Oscuro ? .75 : 1), BorderBrush = B(C.Linea), BorderThickness = new(0, 0, 1, 0) };
     }
     FrameworkElement Arriba()
@@ -108,7 +109,7 @@ public sealed partial class Marco : Grid
         var titulo = new Zona(ruta, () => Texto(Sitios.First(x => x.Ruta == ruta.V).Nombre, Letra.Seccion, lineas: 1).Margen(32)); var tira = new Border { Child = titulo, Background = B(Nada) }.Estira(); tira.Loaded += (_, _) => Ventana.Arrastre(tira, true);
         var buscar = Pulsable(Caja(Fila(9, Icono(Iconos.Buscar, 16, C.Suave), Texto("Buscar", Letra.Menor, C.Suave, 1).Estira(), Texto("Ctrl K", Letra.Etiqueta, C.Suave, 1)), C.Campo, borde: C.Linea).Con(b => b.Padding = new(12, 0, 10, 0)), "Buscar secciones y proyectos", Buscar); buscar.Height = 36; buscar.Width = 220; buscar.VerticalAlignment = VerticalAlignment.Center;
         var avisos = new Zona(m, () => BotonIcono(Iconos.Aviso, "Avisos", Avisos, m.VersionNueva != null || m.Resumen is { } r && r.Comandos.Length + r.Invitaciones > 0));
-        var cara = new Zona(m, () => { var b = Pulsable(Avatar(m.Cuenta?.Nombre, m.Cuenta?.Foto, 32), "Tu cuenta", () => Ir(Ruta.Ajustes)); b.CornerRadius = new(16); b.VerticalAlignment = VerticalAlignment.Center; ToolTipService.SetToolTip(b, m.Cuenta?.Nombre ?? "Tu cuenta"); return b; });
+        var cara = new Zona(m, () => { var b = Pulsable(Avatar(m.Cuenta?.Nombre, m.Cuenta?.Foto, 32), "Tu cuenta", () => Pantallas.MenuCuenta(m)); b.CornerRadius = new(16); b.VerticalAlignment = VerticalAlignment.Center; ToolTipService.SetToolTip(b, m.Cuenta?.Nombre ?? "Tu cuenta"); return b; });
         return new Border { Child = Fila(10, tira, buscar, avisos, cara).Margen(der: Ventana.Botones + 6), BorderBrush = B(C.Linea), BorderThickness = new(0, 0, 0, 1) };
     }
     /// <summary>Avisos de verdad: versión nueva, comandos que esperan permiso e invitaciones a grupos.</summary>

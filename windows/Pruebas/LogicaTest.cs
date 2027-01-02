@@ -95,4 +95,11 @@ public class LogicaTest
     [Fact] public void Un_comando_disfrazado_se_ve() { Assert.Equal("ls \\u{202e}fr- mr", Visible("ls \u202Efr- mr")); Assert.Equal("a\nb", Visible("a\nb")); Assert.Equal("'a'\\''b'", EntreComillas("a'b")); }
     [Fact] public void El_csv_no_lleva_formulas_ni_rompe_casillas() { var t = RegistroCsv([new(1, "=1+1", "di \"hola\", tú", "2026")]); Assert.Contains("\"'=1+1\"", t); Assert.Contains("\"di \"\"hola\"\", tú\"", t); }
     [Fact] public void La_plantilla_no_lleva_saltos_de_Windows() => Assert.All(Plantilla.Archivos.Values, t => { Assert.DoesNotContain("\r", t); Assert.EndsWith("\n", t); });
+
+    [Fact] public void Los_creditos_dicen_para_cuanto_alcanza()
+    {
+        Creditos C(double quedan) => new(false, 1000, quedan, "2027-02-01", new() { ["apk"] = 60, ["windows"] = 40, ["ia"] = .1, ["store"] = 5, ["store_mb"] = 2 }, [new("ia", 1234, 123.4)]);
+        Assert.Equal([16L, 25, 10000, 142], Logica.Servicios(C(1000)).Select(x => x.Quedan)); Assert.Equal([0L, 0, 3, 0], Logica.Servicios(C(.3)).Select(x => x.Quedan)); Assert.Equal(1234, Logica.Servicios(C(1000))[2].Usos);
+        Assert.Equal("1 crédito cada 10 acciones", Logica.Servicios(C(1000))[2].Precio); Assert.Equal("1 de febrero", Logica.Renueva(C(1))); Assert.Equal("2.611,5", Logica.Creditos(2611.5));
+    }
 }

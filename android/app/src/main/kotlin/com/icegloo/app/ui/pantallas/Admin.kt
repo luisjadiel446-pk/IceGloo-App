@@ -84,8 +84,11 @@ fun AdminPantalla(a: Admin, ver: (EnVisor) -> Unit) {
             }
             PestanaAdmin.CUENTAS -> items(a.cuentas, CuentaAdmin::id) { x -> Tarjeta(Modifier.fillMaxWidth(), relleno = 14.dp) { Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Avatar(x.username, null, 38.dp); Column(Modifier.weight(1f)) { Text(x.username.ifBlank { "Sin nombre" }, color = c.texto, style = Letra.fuerte); Text(x.email, color = c.suave, style = Letra.menor, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                if (x.username in a.pros) Chapa("Pro")
                 if (x.suspended) Chapa("Suspendida", c.peligro)
-                MenuPuntos("Opciones de ${x.username}", listOf(
+                MenuPuntos("Opciones de ${x.username}", listOfNotNull(
+                    if (x.username.isBlank()) null else if (x.username in a.pros) Opcion("Quitar Pro", Iconos.Planes) { pregunta = Pregunta("¿Quitar Pro a @${x.username}?", "Volverá a 1.000 créditos al mes desde ahora. Lo que ya ha gastado cuenta.", "Quitar") { a.pro(x.username, false) } }
+                    else Opcion("Dar Pro", Iconos.Planes) { pregunta = Pregunta("¿Dar Pro a @${x.username}?", "Tendrá 3.000 créditos al mes desde ahora, sin pagar.", "Dar Pro", false) { a.pro(x.username, true) } },
                     Opcion("Enviar recuperación", Iconos.Correo) { pregunta = Pregunta("¿Enviar recuperación?", "${x.email} recibirá un correo para cambiar su contraseña.", "Enviar", false) { a.recuperar(x) } },
                     Opcion("Cambiar correo", Iconos.Editar) { peticion = Peticion("Cambiar correo", "Correo nuevo", "Cambiar", detalle = "Comprueba antes que es la misma persona: quien controle el correo nuevo tendrá la cuenta de ${x.email}.") { if (!correoValido(it)) "Escribe un correo válido." else { a.correo(x, it); null } } },
                     Opcion("Restablecer perfil", Iconos.Persona) { pregunta = Pregunta("¿Quitar su nombre y su foto?", x.email, "Restablecer") { a.restablecer(x) } },

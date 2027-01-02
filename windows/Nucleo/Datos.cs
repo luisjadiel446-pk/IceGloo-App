@@ -42,7 +42,10 @@ public record ArticuloAdmin(string Id, string Title, string Description, string 
 public record CuentaAdmin(string Id, string Email, string? Username, bool Suspended, string? LastSignInAt);
 public record Apunte(int Slot, string Action, string? Target, string CreatedAt);
 
-public record Resumen(Proyecto[] Proyectos, int Nuevos, int[] Actividad, int Publicaciones, string[] Ias, bool Terminal, Comando[] Comandos, int Invitaciones);
+public record Resumen(Proyecto[] Proyectos, int Nuevos, int[] Actividad, int Publicaciones, string[] Ias, bool Terminal, Comando[] Comandos, int Invitaciones, Creditos? Creditos = null);
+/// <summary>Lo que queda este mes y lo que cuesta cada cosa. Lo decide el servidor.</summary>
+public record Creditos(bool Pro, int Limit, double Left, string Renews, Dictionary<string, double> Prices, UsoCreditos[] Use);
+public record UsoCreditos(string Kind, int Uses, double Credits);
 public record AltaDosPasos(string Factor, string Secreto, string Enlace);
 public record Aviso(string Texto, bool Error = false);
 /// <summary>Una página lista para abrirse en el visor.</summary>
@@ -162,6 +165,8 @@ public interface IFuente
     Task RevisarEnvio(string id, bool bien, string nota);
     Task<Desarrollador[]> Desarrolladores();
     Task PonerDesarrollador(string usuario, bool si);
+    Task<Desarrollador[]> Pros();
+    Task PonerPro(string usuario, bool si);
     Task RetirarExtension(string id);
 
     Task<SesionTerminal[]> Terminales();

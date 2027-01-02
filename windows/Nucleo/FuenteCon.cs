@@ -84,6 +84,8 @@ public abstract class FuenteCon(IFuente f) : IFuente
     public virtual Task RevisarEnvio(string id, bool bien, string nota) => f.RevisarEnvio(id, bien, nota);
     public virtual Task<Desarrollador[]> Desarrolladores() => f.Desarrolladores();
     public virtual Task PonerDesarrollador(string usuario, bool si) => f.PonerDesarrollador(usuario, si);
+    public virtual Task<Desarrollador[]> Pros() => f.Pros();
+    public virtual Task PonerPro(string usuario, bool si) => f.PonerPro(usuario, si);
     public virtual Task RetirarExtension(string id) => f.RetirarExtension(id);
     public virtual Task<SesionTerminal[]> Terminales() => f.Terminales();
     public virtual Task<ComandoTerminal[]> Comandos() => f.Comandos();

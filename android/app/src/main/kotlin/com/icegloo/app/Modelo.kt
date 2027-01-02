@@ -173,6 +173,9 @@ open class Modelo(app: Application) : AndroidViewModel(app), AccionesCuenta {
         }
     }
 
+    /** Los créditos cambian mientras trabajan las IA: se vuelven a mirar cuando se enseñan. */
+    fun ponerCreditos() { val id = persona; viewModelScope.launch { val c = try { nube.creditos() } catch (e: CancellationException) { throw e } catch (_: Exception) { null }; if (c != null && persona == id) resumen = resumen?.copy(creditos = c) } }
+
     private suspend fun leerCuenta() {
         val perfil = nube.perfil()
         val usuario = nube.usuario ?: return

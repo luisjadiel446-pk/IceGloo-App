@@ -1,5 +1,6 @@
 package com.icegloo.app.logica
 
+import com.icegloo.app.datos.Creditos
 import java.net.URI
 import java.text.NumberFormat
 import java.time.Duration
@@ -138,6 +139,24 @@ fun porDia(momentos: List<Instant>, dias: Int, hoy: LocalDate = LocalDate.now(),
 data class Plan(val nombre: String, val para: String, val anual: Int, val incluye: List<String>, val destacado: Boolean = false) {
     /** Precio al mes. El anual ya lleva el 20 % de descuento. */
     fun alMes(pagoAnual: Boolean) = if (pagoAnual) anual else Math.round(anual / 0.8).toInt()
+}
+
+// ---- Créditos ----
+fun creditosTexto(n: Double): String = java.text.DecimalFormat("#,##0.#", java.text.DecimalFormatSymbols(ES)).format(n)
+/** «1 de febrero». */
+fun renueva(c: Creditos): String = runCatching { java.time.LocalDate.parse(c.renews.take(10)).format(java.time.format.DateTimeFormatter.ofPattern("d 'de' MMMM", ES)) }.getOrDefault("mes que viene")
+class Servicio(val clave: String, val nombre: String, val precio: String, val quedan: Long, val que: String, val usos: Int)
+/** Qué gasta créditos: lo que cuesta, para cuántas veces alcanza y cuántas se ha usado este mes. */
+fun servicios(c: Creditos): List<Servicio> {
+    fun p(k: String) = c.prices[k] ?: 0.0
+    fun q(precio: Double) = if (precio <= 0) 0L else kotlin.math.floor(c.left / precio + 1e-6).toLong()
+    fun u(k: String) = c.use.firstOrNull { it.kind == k }?.uses ?: 0
+    return listOf(
+        Servicio("apk", "Crear un APK", "${creditosTexto(p("apk"))} créditos", q(p("apk")), "APK", u("apk")),
+        Servicio("windows", "Crear un programa de Windows", "${creditosTexto(p("windows"))} créditos", q(p("windows")), "programas", u("windows")),
+        Servicio("ia", "IA conectadas y terminal", if (p("ia") > 0 && p("ia") < 1) "1 crédito cada ${creditosTexto(1 / p("ia"))} acciones" else "${creditosTexto(p("ia"))} créditos por acción", q(p("ia")), "acciones", u("ia")),
+        Servicio("store", "Publicar en la Store", "${creditosTexto(p("store"))} créditos y ${creditosTexto(p("store_mb"))} más por cada MB", q(p("store") + p("store_mb")), "páginas de 1 MB", u("store")),
+    )
 }
 
 val PLANES = listOf(

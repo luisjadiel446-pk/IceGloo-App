@@ -87,6 +87,7 @@ private fun Dentro(modelo: Modelo) {
     var camino by rememberSaveable { mutableStateOf(listOf(Ruta.INICIO)) }
     var buscando by remember { mutableStateOf(false) }
     var avisos by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
     var pagina by remember { mutableStateOf<EnVisor?>(null) }
     val ruta = camino.last()
     val ir = { destino: Ruta ->
@@ -105,13 +106,13 @@ private fun Dentro(modelo: Modelo) {
     modelo.secciones?.extensiones?.let { x -> LaunchedEffect(x.todas, x.puestas) { if (x.lista) Accesos.alDia(contexto, x) } }
     BackHandler(camino.size > 1) { camino = camino.dropLast(1) }
     LaunchedEffect(modelo.ficha) { if (modelo.ficha != null) { pagina = null; ir(Ruta.STORE) } }
-    LaunchedEffect(ruta) { if (ruta == Ruta.AJUSTES) modelo.cargarSeguridad() }
-    Armazon(ruta, modelo.cuenta, modelo.versionNueva != null || modelo.resumen?.let { it.comandos.isNotEmpty() || it.invitaciones > 0 } == true, { camino = camino.dropLast(1) }, { buscando = true }, { avisos = true }, ir, modelo.sinRed, modelo.reconectando, modelo::probarRed) {
+    LaunchedEffect(ruta) { if (ruta == Ruta.AJUSTES) modelo.cargarSeguridad(); if (ruta == Ruta.PLANES || ruta == Ruta.MAS) modelo.ponerCreditos() }
+    Armazon(ruta, modelo.cuenta, modelo.versionNueva != null || modelo.resumen?.let { it.comandos.isNotEmpty() || it.invitaciones > 0 } == true, { camino = camino.dropLast(1) }, { buscando = true }, { avisos = true }, ir, modelo.sinRed, modelo.reconectando, modelo::probarRed, { modelo.ponerCreditos(); menu = true }) {
         val s = modelo.secciones
         when (it) {
             Ruta.INICIO -> Inicio(modelo.cuenta, modelo.resumen, modelo.cargando, modelo.fallo, modelo::cargar, abrirProyecto, ir, modelo.versionNueva.takeIf { modelo.avisaVersion }, modelo::dejarVersion) { modelo.secciones?.extensiones?.let { x -> paneles(x) } }
-            Ruta.MAS -> Mas(modelo.cuenta, modelo.secciones?.extensiones?.conSeccion.orEmpty(), abrirExtension, ir)
-            Ruta.PLANES -> Planes()
+            Ruta.MAS -> Mas(modelo.cuenta, modelo.resumen?.creditos, modelo.secciones?.extensiones?.conSeccion.orEmpty(), abrirExtension, ir)
+            Ruta.PLANES -> Planes(modelo.resumen?.creditos)
             Ruta.AJUSTES -> Ajustes(modelo.cuenta, modelo.apariencia, modelo)
             Ruta.NOVEDADES -> NovedadesPantalla()
             else -> if (s != null) when (it) {
@@ -130,13 +131,14 @@ private fun Dentro(modelo: Modelo) {
         }
     }
     if (buscando) ModalBottomSheet({ buscando = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.panel) { Buscador(modelo.resumen?.proyectos.orEmpty(), admin, modelo.secciones?.extensiones?.conSeccion.orEmpty(), abrirExtension, abrirProyecto, ir) }
+    if (menu) Hoja({ menu = false }) { MenuCuenta(modelo.cuenta, modelo.resumen, modelo) { menu = false; ir(it) } }
     if (avisos) ModalBottomSheet({ avisos = false }, containerColor = c.panel) { Avisos(modelo.resumen, modelo.versionNueva, ir) }
     pagina?.let { Visor(it) { pagina = null } }
 }
 
 /** Cabecera, contenido y barra inferior. */
 @Composable
-fun Armazon(ruta: Ruta, cuenta: Cuenta?, hayAvisos: Boolean, volver: () -> Unit, buscar: () -> Unit, avisos: () -> Unit, ir: (Ruta) -> Unit, sinRed: Boolean = false, reconectando: Boolean = false, reconectar: () -> Unit = {}, contenido: @Composable (Ruta) -> Unit) {
+fun Armazon(ruta: Ruta, cuenta: Cuenta?, hayAvisos: Boolean, volver: () -> Unit, buscar: () -> Unit, avisos: () -> Unit, ir: (Ruta) -> Unit, sinRed: Boolean = false, reconectando: Boolean = false, reconectar: () -> Unit = {}, cara: () -> Unit = { ir(Ruta.AJUSTES) }, contenido: @Composable (Ruta) -> Unit) {
     val c = LocalColores.current
     val principal = ruta in PRINCIPALES
     Column(Modifier.fillMaxSize().fondoIceGloo(c)) {
@@ -149,7 +151,7 @@ fun Armazon(ruta: Ruta, cuenta: Cuenta?, hayAvisos: Boolean, volver: () -> Unit,
                 }
                 BotonIcono(Iconos.Buscar, "Buscar", alPulsar = buscar)
                 BotonIcono(Iconos.Aviso, if (hayAvisos) "Avisos, hay pendientes" else "Avisos", aviso = hayAvisos, alPulsar = avisos)
-                Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { ir(Ruta.AJUSTES) }.semantics { contentDescription = "Tu cuenta" }, Alignment.Center) { Avatar(cuenta?.nombre.orEmpty(), cuenta?.foto, 34.dp) }
+                Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = cara).semantics { contentDescription = "Tu cuenta" }, Alignment.Center) { Avatar(cuenta?.nombre.orEmpty(), cuenta?.foto, 34.dp) }
             }
             Raya()
             AnimatedVisibility(sinRed) { SinConexion(reconectando, reconectar) }

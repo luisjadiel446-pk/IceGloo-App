@@ -78,6 +78,8 @@ class FuenteNube(private val sb: SupabaseClient) : Fuente {
     override suspend fun archivosEnvio(id: String) = sb.from("ice_extension_reviews").select(Columns.raw("files")) { filter { eq("id", id) } }.decodeSingleOrNull<Archivos>()?.files ?: throw Explicado("Ese envío ha cambiado. Actualiza la lista.")
     override suspend fun revisarEnvio(id: String, bien: Boolean, nota: String) { sb.postgrest.rpc("review_extension", buildJsonObject { put("p_id", id); put("p_ok", bien); put("p_note", nota) }) }
     override suspend fun desarrolladores() = sb.postgrest.rpc("list_devs").decodeList<Desarrollador>()
+    override suspend fun pros() = sb.postgrest.rpc("list_pros").decodeList<Desarrollador>()
+    override suspend fun ponerPro(usuario: String, si: Boolean) { sb.postgrest.rpc("set_pro", buildJsonObject { put("p_username", usuario); put("p_on", si) }) }
     override suspend fun ponerDesarrollador(usuario: String, si: Boolean) { sb.postgrest.rpc("set_dev", buildJsonObject { put("p_username", usuario); put("p_on", si) }) }
     override suspend fun retirarExtension(id: String) { sb.postgrest.rpc("withdraw_extension", buildJsonObject { put("p_id", id) }) }
 

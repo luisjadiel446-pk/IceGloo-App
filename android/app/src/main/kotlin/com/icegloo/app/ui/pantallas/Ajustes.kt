@@ -58,12 +58,7 @@ fun Ajustes(cuenta: Cuenta?, apariencia: Apariencia, acciones: AccionesCuenta) {
             AvisoLinea(borrar.aviso)
             Boton("Borrar esos datos", Modifier.fillMaxWidth(), Tono.BORDE, Iconos.Borrar, ocupado = borrar.ocupada) { borrar.lanzar { acciones.borrarPaginas() } }
         }
-        var pregunta by remember { mutableStateOf<Pregunta?>(null) }; var saliendo by remember { mutableStateOf(false) }; val ambito = rememberCoroutineScope()
-        Boton("Cerrar sesión", Modifier.fillMaxWidth(), Tono.PELIGRO, Iconos.Salir, ocupado = saliendo) {
-            saliendo = true
-            ambito.launch { try { if (acciones.quedaSinSubir()) pregunta = Pregunta("¿Salir sin subir los cambios?", "Hay cambios que solo están en este móvil. Si sales ahora, se pierden.", "Salir", si = acciones::salir) else acciones.salir() } finally { saliendo = false } }
-        }
-        Preguntar(pregunta) { pregunta = null }
+        CerrarSesion(acciones)
         Text("IceGloo ${BuildConfig.VERSION_NAME}", Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp), c.suave, style = Letra.menor)
     }
 }

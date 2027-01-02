@@ -10,15 +10,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.icegloo.app.datos.Creditos
 import com.icegloo.app.logica.PLANES
 import com.icegloo.app.logica.Plan
 import com.icegloo.app.ui.*
 
 @Composable
-fun Planes() {
+fun Planes(creditos: Creditos? = null) {
     var anual by rememberSaveable { mutableStateOf(true) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(16.dp)) {
-        Titular("Planes", "Elige cómo quieres crear en IceGloo.")
+        Titular("Planes", "Tus créditos de este mes y los planes que vendrán.")
+        if (creditos != null) { MisCreditos(creditos); Seccion("Planes") }
         AvisoLinea(Aviso("Los cobros todavía no están activos. Los precios son orientativos y hoy nadie paga nada."))
         Selector(listOf("Mensual", "Anual · ahorra 20 %"), if (anual) 1 else 0) { anual = it == 1 }
         PLANES.forEach { TarjetaPlan(it, anual) }

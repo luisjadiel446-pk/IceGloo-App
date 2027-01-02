@@ -117,6 +117,8 @@ public class FuenteFalsa : IFuente
     public Task RevisarEnvio(string id, bool bien, string nota) => Hecho($"revisar {id} {bien} {nota}".Trim());
     public Task<Desarrollador[]> Desarrolladores() => Da<Desarrollador[]>([new("leo_dev", Hace(400000))]);
     public Task PonerDesarrollador(string usuario, bool si) => Hecho($"dev {usuario} {si}");
+    public Task<Desarrollador[]> Pros() => Da<Desarrollador[]>([new("ana_01", Hace(5000))]);
+    public Task PonerPro(string usuario, bool si) => Hecho($"pro {usuario} {si}");
     public Task RetirarExtension(string id) => Hecho("retirar extensión " + id);
 
     public Task<SesionTerminal[]> Terminales() => Da<SesionTerminal[]>([new("p1", false, DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture), "s1", "Windows · PowerShell · PC-DE-ANA · C:\\Users\\ana")]);

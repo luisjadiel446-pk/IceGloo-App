@@ -213,13 +213,15 @@ class Admin(f: Fuente, ambito: CoroutineScope) : Seccion(f, ambito) {
     var envios by mutableStateOf<List<Envio>>(emptyList()); private set
     var desarrolladores by mutableStateOf<List<Desarrollador>>(emptyList()); private set
     var autores by mutableStateOf<Map<String, Perfil>>(emptyMap()); private set
+    /** Nombres de usuario con el plan Pro. */
+    var pros by mutableStateOf<Set<String>>(emptySet()); private set
     var busca = ""
     override suspend fun leer() = coroutineScope {
         val t = async { runCatching { f.totales() }.getOrNull() }
         when (pestana) {
             PestanaAdmin.REVISION, PestanaAdmin.STORE -> articulos = f.articulos(pestana == PestanaAdmin.REVISION, busca)
             PestanaAdmin.EXTENSIONES -> { val d = async { f.desarrolladores() }; val e = f.envios().filter { it.status == "pendiente" }; autores = f.personas(e.map { it.dueno }.distinct()); envios = e; desarrolladores = d.await() }
-            PestanaAdmin.CUENTAS -> cuentas = f.cuentas(busca)
+            PestanaAdmin.CUENTAS -> { val p = async { f.pros() }; val x = f.cuentas(busca); pros = p.await().map { it.username }.toSet(); cuentas = x }
             PestanaAdmin.REGISTRO -> registro = f.registro(false)
         }
         totales = t.await() ?: totales
@@ -241,5 +243,6 @@ class Admin(f: Fuente, ambito: CoroutineScope) : Seccion(f, ambito) {
     fun codigo(e: Envio, luego: (Map<String, String>) -> Unit) = hacer { luego(f.archivosEnvio(e.id)) }
     fun revisar(e: Envio, bien: Boolean, motivo: String = "") = hacer(if (bien) "Aprobada: ya se ve en la Store." else "Rechazada. Su autor verá el motivo.") { f.revisarEnvio(e.id, bien, motivo); leer() }
     fun desarrollador(usuario: String, si: Boolean) { val u = usuario.trim().removePrefix("@"); hacer(if (si) "@$u ya puede crear extensiones." else "@$u ya no puede publicar extensiones.") { f.ponerDesarrollador(u, si); leer() } }
+    fun pro(usuario: String, si: Boolean) = hacer(if (si) "@$usuario ya tiene el plan Pro." else "@$usuario vuelve al plan Gratis.") { f.ponerPro(usuario, si); leer() }
     fun exportar(luego: (List<Apunte>) -> Unit) = hacer { luego(f.registro(true)) }
 }

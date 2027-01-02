@@ -52,7 +52,7 @@ class PantallasTest {
     private val cuenta = Cuenta(Perfil("yo", "ana_01", null, "Ana Ruiz", "Creo juegos pequeños"), null, "ana@correo.com", google = true, dosPasos = false, espacio = 734003200,
         sesiones = listOf(Sesion("1", "IceGloo/3.0.0 (Android 15; Pixel 8)", ahora.toString(), true), Sesion("2", "Mozilla/5.0 (Windows NT 10.0) Chrome/140 Safari/537 Edg/140", ahora.minusSeconds(7200).toString(), false)))
     private val resumen = Resumen(listOf("Laberinto de hielo" to "yo", "Página de la panadería con un nombre muy largo" to "yo", "Marcador" to "otra").mapIndexed { i, (n, d) -> Proyecto("$i", n, d, i == 0, ahora.toString(), ahora.minusSeconds(4000L * i).toString()) },
-        1, listOf(0, 2, 1, 4, 3, 6, 2, 0, 5, 8, 6, 9, 7, 12), 4, listOf("Claude", "Gemini"), true, listOf(Comando(1, "Claude", "ls -la", ahora.toString())), 1)
+        1, listOf(0, 2, 1, 4, 3, 6, 2, 0, 5, 8, 6, 9, 7, 12), 4, listOf("Claude", "Gemini"), true, listOf(Comando(1, "Claude", "ls -la", ahora.toString())), 1, CREDITOS)
     private val s by lazy { Secciones(FuenteFalsa(), CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), RecuerdoFalso()) }
     private val nada = object : AccionesCuenta {
         override suspend fun quedaSinSubir() = false
@@ -78,7 +78,7 @@ class PantallasTest {
         regla.onRoot().captureRoboImage("build/pantallas/$nombre.png")
     }
     @Composable private fun marco(ruta: Ruta, parte: Int = 0) = Armazon(ruta, cuenta, true, {}, {}, {}, {}) {
-        when (it) { Ruta.INICIO -> Inicio(cuenta, resumen, false, null, {}, {}, {}); Ruta.PLANES -> Planes(); Ruta.MAS -> Mas(cuenta.copy(admin = true), EXTENSIONES.take(1), {}, {}); Ruta.AJUSTES -> Ajustes(cuenta, Apariencia.OSCURO, nada); 
+        when (it) { Ruta.INICIO -> Inicio(cuenta, resumen, false, null, {}, {}, {}); Ruta.PLANES -> Planes(resumen.creditos); Ruta.MAS -> Mas(cuenta.copy(admin = true), resumen.creditos, EXTENSIONES.take(1), {}, {}); Ruta.AJUSTES -> Ajustes(cuenta, Apariencia.OSCURO, nada); 
             Ruta.STUDIO -> Studio(s.taller, s.extensiones, true, true, {}, {}); Ruta.STORE -> Store(s.tienda, s.extensiones, false, {}) {}; Ruta.EXTENSIONES -> ExtensionesPantalla(s.extensiones, false, true, {}, {}) {}; Ruta.BIBLIOTECA -> BibliotecaPantalla(s.biblioteca, {}, {}, {}, parte); Ruta.GRUPOS -> GruposPantalla(s.grupos, {}, parte)
             Ruta.CHAT -> ChatIA(s.equipo, s.termux, {}, parte); Ruta.COLABORAR -> ColaborarPantalla(s.colaborar, {}) {}; Ruta.CONECTORES -> ConectoresPantalla(s.conectores); Ruta.TERMUX -> TermuxPantalla(s.termux); Ruta.NOVEDADES -> NovedadesPantalla(); Ruta.ADMIN -> AdminPantalla(s.admin, {}) }
     }
@@ -101,6 +101,8 @@ class PantallasTest {
     }
     @Test fun inicioClaro() = foto("4-inicio-claro", oscuro = false) { marco(Ruta.INICIO) }
     @Test fun inicioLetraGrande() = foto("4-inicio-grande", letra = 1.5f) { marco(Ruta.INICIO) }
+    @Test fun menuCuenta() = foto("5-cuenta") { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fondoIceGloo(LocalColores.current).padding(16.dp), androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)) { MenuCuenta(cuenta, resumen, nada) {} } }
+    @Test fun sinCreditos() = foto("6-sin-creditos") { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp)) { MisCreditos(CREDITOS.copy(pro = false, limit = 1000, left = 0.0)) } }
     @Test fun mas() = foto("5-mas") { marco(Ruta.MAS) }
     @Test @Config(qualifiers = "w360dp-h1750dp-xhdpi") fun planes() = foto("6-planes") { marco(Ruta.PLANES) }
     @Test @Config(qualifiers = "w360dp-h2650dp-xhdpi") fun ajustes() = foto("7-ajustes") { marco(Ruta.AJUSTES) }
@@ -170,7 +172,7 @@ class PantallasTest {
 
     @Test fun `el pago mensual cambia los precios`() {
         foto("6-planes-mensual") { marco(Ruta.PLANES) }
-        regla.onNodeWithText("Mensual").performClick()
+        regla.onNodeWithText("Mensual").performScrollTo().performClick()
         regla.waitForIdle()
         regla.onNodeWithContentDescription("49").assertExists()
         assertEquals(3, regla.onAllNodesWithText("Próximamente").fetchSemanticsNodes().size)
@@ -195,3 +197,5 @@ class PantallasTest {
         regla.onNodeWithContentDescription("Contraseña nueva").assertDoesNotExist()
     }
 }
+
+private val CREDITOS = com.icegloo.app.datos.Creditos(true, 3000, 2611.5, "2027-02-01", mapOf("apk" to 60.0, "windows" to 40.0, "ia" to .1, "store" to 5.0, "store_mb" to 2.0), listOf(com.icegloo.app.datos.UsoCreditos("apk", 3, 180.0), com.icegloo.app.datos.UsoCreditos("store", 2, 112.0), com.icegloo.app.datos.UsoCreditos("ia", 965, 96.5)))

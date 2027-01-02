@@ -48,8 +48,11 @@ import java.util.UUID
 
 @Serializable data class Resumen(
     val proyectos: List<Proyecto>, val nuevos: Int, val actividad: List<Int>, val publicaciones: Int,
-    val ias: List<String>, val terminal: Boolean, val comandos: List<Comando>, val invitaciones: Int,
+    val ias: List<String>, val terminal: Boolean, val comandos: List<Comando>, val invitaciones: Int, val creditos: Creditos? = null,
 )
+/** Lo que queda este mes y lo que cuesta cada cosa. Lo decide el servidor. */
+@Serializable data class Creditos(val pro: Boolean, val limit: Int, val left: Double, val renews: String, val prices: Map<String, Double>, val use: List<UsoCreditos>)
+@Serializable data class UsoCreditos(val kind: String, val uses: Int, val credits: Double)
 data class AltaDosPasos(val factor: String, val secreto: String, val enlace: String)
 
 fun momento(texto: String): Instant = runCatching { OffsetDateTime.parse(texto).toInstant() }.getOrDefault(Instant.EPOCH)
@@ -165,11 +168,14 @@ class Nube(contexto: Context) {
             }.decodeList<Comando>()
         }
         val invitaciones = async { sb.from("ice_group_members").select(Columns.list("group_id")) { filter { eq("user_id", id); eq("status", "invited") } }.decodeList<Invitacion>().size }
+        val creditos = async { creditos() }
         val lista = proyectos.await()
         Resumen(
             lista, lista.count { momento(it.creado) > ahora.minusSeconds(7 * 86400) }, porDia(cambios.await().map { momento(it.fecha) }, 14), publicaciones.await(),
             (conectadas.await().map { it.nombre ?: "IA" } + agentes.await().map { it.model }).distinct(),
-            terminales.await().any { momento(it.vista) > ahora.minusSeconds(30) }, comandos.await(), invitaciones.await(),
+            terminales.await().any { momento(it.vista) > ahora.minusSeconds(30) }, comandos.await(), invitaciones.await(), creditos.await(),
         )
     }
+    /** Si no se pueden leer, Inicio sale igual. */
+    suspend fun creditos(): Creditos? = try { sb.postgrest.rpc("my_credits").decodeAs<Creditos>() } catch (_: io.github.jan.supabase.exceptions.RestException) { null } catch (_: kotlinx.serialization.SerializationException) { null }
 }

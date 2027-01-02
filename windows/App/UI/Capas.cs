@@ -52,6 +52,16 @@ public static class Capas
         caja.Loaded += (_, _) => { capa.Opacity = 1; caja.Translation = new(0, 0, 48); if (Primero(caja) is { } c) c.Focus(FocusState.Programmatic); };
         return Encima(capa);
     }
+    /// <summary>Un menú bajo el botón de arriba a la derecha. Se cierra al pulsar fuera.</summary>
+    public static Action Menu(string nombre, Func<Action, UIElement> dentro, double ancho, double arriba)
+    {
+        Action cerrar = () => { }; void Cierra() => cerrar();
+        var caja = new Border { Child = Desplazable(new Border { Child = dentro(Cierra) }), Background = B(C.Panel), BorderBrush = B(C.Linea), BorderThickness = new(1), CornerRadius = new(14), Width = ancho, Margin = new(0, arriba, 16, 16), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Shadow = new ThemeShadow(), Translation = new(0, 0, 48) }.Nombrar(nombre);
+        var fuera = new Border { Background = B(Nada) }; fuera.Tapped += (_, _) => Cierra(); AutomationProperties.SetIsDialog(caja, true); AutomationProperties.SetAccessibilityView(caja, AccessibilityView.Control);
+        var capa = new Grid { Children = { fuera, caja } }; if (Mueve) { capa.Opacity = 0; capa.OpacityTransition = new() { Duration = TimeSpan.FromMilliseconds(120) }; }
+        caja.Loaded += (_, _) => { capa.Opacity = 1; if (Primero(caja) is { } c) c.Focus(FocusState.Programmatic); };
+        return cerrar = Encima(capa);
+    }
     /// <summary>El primer campo para escribir; si no hay, el último botón de la cabecera.</summary>
     static Control? Primero(DependencyObject e) => Todos(e).FirstOrDefault(c => c is TextBox or PasswordBox) ?? Todos(e).FirstOrDefault(c => c is Button);
     static IEnumerable<Control> Todos(DependencyObject e) { for (var i = 0; i < VisualTreeHelper.GetChildrenCount(e); i++) { var h = VisualTreeHelper.GetChild(e, i); if (h is Control { IsEnabled: true } c) yield return c; foreach (var x in Todos(h)) yield return x; } }

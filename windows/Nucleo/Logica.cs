@@ -91,6 +91,20 @@ public static class Logica
     /// <summary>La hora si es de hoy; si no, el día y la hora.</summary>
     public static string Hora(string fecha) { var m = Momento(fecha).ToLocalTime(); return m.ToString(m.Date == DateTime.Today ? "HH:mm" : "d MMM, HH:mm", ES); }
 
+    // ---- Créditos ----
+    public static string Creditos(double n) => n.ToString("#,0.#", ES);
+    /// <summary>«1 de febrero».</summary>
+    public static string Renueva(Creditos c) => DateOnly.TryParse(c.Renews, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d.ToString("d 'de' MMMM", ES) : "mes que viene";
+    /// <summary>Qué gasta créditos: lo que cuesta, para cuántas veces alcanza y cuántas se ha usado este mes.</summary>
+    public static (string Clave, string Nombre, string Precio, long Quedan, string Que, int Usos)[] Servicios(Creditos c)
+    {
+        double P(string k) => c.Prices.GetValueOrDefault(k); int U(string k) => c.Use.FirstOrDefault(x => x.Kind == k)?.Uses ?? 0;
+        long Q(double precio) => precio <= 0 ? 0 : (long)Math.Floor(c.Left / precio + 1e-6);
+        return [("apk", "Crear un APK", $"{Creditos(P("apk"))} créditos", Q(P("apk")), "APK", U("apk")), ("windows", "Crear un programa de Windows", $"{Creditos(P("windows"))} créditos", Q(P("windows")), "programas", U("windows")),
+            ("ia", "IA conectadas y terminal", P("ia") is > 0 and < 1 ? $"1 crédito cada {Creditos(1 / P("ia"))} acciones" : $"{Creditos(P("ia"))} créditos por acción", Q(P("ia")), "acciones", U("ia")),
+            ("store", "Publicar en la Store", $"{Creditos(P("store"))} créditos y {Creditos(P("store_mb"))} más por cada MB", Q(P("store") + P("store_mb")), "páginas de 1 MB", U("store"))];
+    }
+
     public static string Numero(long valor) => valor.ToString("N0", ES);
     public static string Contar(int n, string uno, string varios) => $"{n} {(n == 1 ? uno : varios)}";
 

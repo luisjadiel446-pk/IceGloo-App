@@ -24,7 +24,7 @@ public static partial class Pantallas
         return Columna(14, titulo, descripcion, app ? null : EnBaldosas(180, [Elegir("Tipo", [("web", "Página"), ("juego", "Juego")], categoria, v => categoria = v), Elegir("Orientación en el móvil", [("any", "La del móvil"), ("portrait", "Vertical"), ("landscape", "Horizontal")], orientacion, v => orientacion = v)], 2),
             app ? null : Interruptor(completa, "Pantalla completa", "Oculta las barras del móvil y de la ventana", v => completa = v), version, conIcono ? ElegirIcono(icono, () => fallo.V = "No se pudo leer esa imagen.") : null,
             app ? Texto("Los APK y programas los revisa administración antes de aparecer en la Store.", Letra.Menor, C.Suave) : null, new Zona([s, fallo], () => AvisoLinea(fallo.V != null ? new(fallo.V, true) : s.Aviso is { Error: true } a ? a : null)),
-            new Zona(s, () => Boton(anterior != null ? "Actualizar" : app ? "Enviar a revisión" : "Publicar", Enviar, ocupado: s.Ocupado, ancho: true)));
+            Texto("Gasta 5 créditos y 2 más por cada MB.", Letra.Menor, C.Suave), new Zona(s, () => Boton(anterior != null ? "Actualizar" : app ? "Enviar a revisión" : "Publicar", Enviar, ocupado: s.Ocupado, ancho: true)));
     }
     static readonly (string? Clave, string Nombre)[] Apartados = [(null, "Todos"), ("web", "Páginas"), ("juego", "Juegos"), ("windows", "Windows"), ("apk", "APK"), ("extensiones", "Extensiones"), ("mias", "Mías")];
     static string IconoTipo(string categoria) => categoria switch { "juego" => Iconos.Juego, "apk" => Iconos.Paquete, "windows" => Iconos.Portatil, _ => Iconos.Web };

@@ -175,6 +175,8 @@ interface Fuente {
     suspend fun revisarEnvio(id: String, bien: Boolean, nota: String)
     suspend fun desarrolladores(): List<Desarrollador>
     suspend fun ponerDesarrollador(usuario: String, si: Boolean)
+    suspend fun pros(): List<Desarrollador>
+    suspend fun ponerPro(usuario: String, si: Boolean)
     suspend fun retirarExtension(id: String)
 
     suspend fun terminales(): List<SesionTerminal>

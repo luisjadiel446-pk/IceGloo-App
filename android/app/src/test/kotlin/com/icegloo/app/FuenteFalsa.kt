@@ -80,6 +80,8 @@ open class FuenteFalsa : Fuente by nada() {
     override suspend fun archivosEnvio(id: String) = Plantilla.SECCION.leer()
     override suspend fun revisarEnvio(id: String, bien: Boolean, nota: String) { hechos += "revisar $id $bien $nota" }
     override suspend fun desarrolladores() = listOf(Desarrollador("leo_dev", hace(400000)))
+    override suspend fun pros() = listOf(Desarrollador("ana_01", hace(5000)))
+    override suspend fun ponerPro(usuario: String, si: Boolean) { hechos += "pro $usuario $si" }
     override suspend fun ponerDesarrollador(usuario: String, si: Boolean) { hechos += "dev $usuario $si" }
     override suspend fun terminales() = listOf(SesionTerminal("p1", false, Instant.now().toString(), "s1", "Android (Termux) · bash · localhost"))
     override suspend fun permisosTerminal() = listOf(PermisoTerminal("c2", "Gemini", "s1"))

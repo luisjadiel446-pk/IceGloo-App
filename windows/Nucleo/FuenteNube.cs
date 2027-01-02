@@ -65,6 +65,8 @@ public class FuenteNube(Conexion sb) : IFuente
     public Task RevisarEnvio(string id, bool bien, string nota) => sb.Rpc("review_extension", new { p_id = id, p_ok = bien, p_note = nota });
     public Task<Desarrollador[]> Desarrolladores() => sb.Rpc<Desarrollador[]>("list_devs", new { });
     public Task PonerDesarrollador(string usuario, bool si) => sb.Rpc("set_dev", new { p_username = usuario, p_on = si });
+    public Task<Desarrollador[]> Pros() => sb.Rpc<Desarrollador[]>("list_pros", new { });
+    public Task PonerPro(string usuario, bool si) => sb.Rpc("set_pro", new { p_username = usuario, p_on = si });
     public Task RetirarExtension(string id) => sb.Rpc("withdraw_extension", new { p_id = id });
 
     // ---- Store ----

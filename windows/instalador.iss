@@ -3,7 +3,7 @@
 [Setup]
 AppId={{B7C1F3C2-6F1D-4B7E-9A34-3A00E1CE6100}
 AppName=IceGloo Beta
-AppVersion=3.0.0 beta 11
+AppVersion=3.0.0 beta 12
 AppPublisher=IceGloo
 AppPublisherURL=https://luisjadiel446-pk.github.io/icegGoo/
 VersionInfoVersion=3.0.0

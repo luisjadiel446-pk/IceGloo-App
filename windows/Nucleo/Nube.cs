@@ -41,9 +41,12 @@ public class Nube(Conexion sb, IFuente fuente)
         var terminales = sb.Filas<Vista>("terminal_sessions", "select=seen_at");
         var comandos = sb.Filas<Comando>("terminal_commands", $"select=id,author_name,command,created_at&status=eq.pendiente&decision=is.null&created_at=gte.{T(ahora.AddMinutes(-10))}");
         var invitaciones = sb.Filas<Invitacion>("ice_group_members", $"select=group_id&user_id=eq.{id}&status=eq.invited");
-        await Task.WhenAll(proyectos, cambios, publicaciones, conectadas, agentes, terminales, comandos, invitaciones);
+        var creditos = Creditos();
+        await Task.WhenAll(creditos, proyectos, cambios, publicaciones, conectadas, agentes, terminales, comandos, invitaciones);
         return new(proyectos.Result, proyectos.Result.Count(p => Logica.Momento(p.CreatedAt) > ahora.AddDays(-7)), Logica.PorDia(cambios.Result.Select(c => Logica.Momento(c.CreatedAt)), 14), publicaciones.Result.Length,
             [.. conectadas.Result.Select(c => c.ClientName ?? "IA").Concat(agentes.Result.Select(a => a.Model)).Distinct()],
-            terminales.Result.Any(t => Logica.Momento(t.SeenAt) > ahora.AddSeconds(-30)), comandos.Result, invitaciones.Result.Length);
+            terminales.Result.Any(t => Logica.Momento(t.SeenAt) > ahora.AddSeconds(-30)), comandos.Result, invitaciones.Result.Length, creditos.Result);
     }
+    /// <summary>Si no se pueden leer, Inicio sale igual.</summary>
+    async Task<Creditos?> Creditos() { try { return await sb.Rpc<Creditos?>("my_credits", new { }); } catch (Exception e) when (e is ErrorServidor or System.Text.Json.JsonException) { return null; } }
 }

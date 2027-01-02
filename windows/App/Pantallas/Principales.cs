@@ -45,10 +45,10 @@ public static partial class Pantallas
             EnBaldosas(150, new[] { ("Studio", Iconos.Studio, Ruta.Studio), ("Terminal", Iconos.Termux, Ruta.Termux), ("Conectores", Iconos.Conectores, Ruta.Conectores), ("Planes", Iconos.Planes, Ruta.Planes) }.Select(x => Tarjeta(Fila(12, Icono(x.Item2, 20, C.Acento), Texto(x.Item1, Letra.Fuerte, lineas: 1).Estira()), relleno: 14, alPulsar: () => Marco.Ir(x.Item3))), 4));
     }
 
-    public static FrameworkElement Planes()
+    public static FrameworkElement Planes(Modelo m)
     {
-        var anual = new Dato<bool>(true);
-        return EnPagina(Columna(18, Titular("Planes", "Elige cómo quieres crear en IceGloo."), AvisoLinea(new("Los cobros todavía no están activos. Los precios son orientativos y hoy nadie paga nada.")),
+        _ = m.Refrescar(); var anual = new Dato<bool>(true);
+        return EnPagina(Columna(18, Titular("Planes", "Tus créditos de este mes y los planes que vendrán."), new Zona(m, () => MisCreditos(m.Resumen?.Creditos)), Rotulo("Planes").Margen(arr: 6), AvisoLinea(new("Los cobros todavía no están activos. Los precios son orientativos y hoy nadie paga nada.")),
             new Zona(anual, () => Selector(["Mensual", "Anual · ahorra 20 %"], anual.V ? 1 : 0, i => anual.V = i == 1)) { MaxWidth = 400, HorizontalAlignment = HorizontalAlignment.Left, MinWidth = 340 },
             new Zona(anual, () => EnBaldosas(270, Logica.Planes.Select(p => Tarjeta(Plan(p, anual.V), p.Destacado, 24)), 3).Con(b => b.Espacio = 18)).Margen(arr: 8)));
     }

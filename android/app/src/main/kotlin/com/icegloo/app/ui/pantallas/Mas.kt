@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.icegloo.app.Cuenta
 import com.icegloo.app.datos.Agregado
+import com.icegloo.app.datos.Creditos
 import com.icegloo.app.datos.Proyecto
 import com.icegloo.app.ui.*
 
@@ -36,7 +37,7 @@ enum class Ruta(val nombre: String, val icono: ImageVector, val detalle: String)
     COLABORAR("Colaborar", Iconos.Colaborar, "Proyectos Team"),
     BIBLIOTECA("Biblioteca", Iconos.Biblioteca, "Analíticas, historial y piezas"),
     NOVEDADES("Novedades", Iconos.Novedades, "Qué ha cambiado"),
-    PLANES("Planes", Iconos.Planes, "Creador, Equipo y Dev"),
+    PLANES("Planes", Iconos.Planes, "Tus créditos y los planes"),
     AJUSTES("Ajustes", Iconos.Ajustes, "Cuenta, seguridad y aspecto"),
     ADMIN("Administración", Iconos.Admin, "Moderación y registro"),
 }
@@ -58,7 +59,7 @@ fun SinConexion(reconectando: Boolean, reconectar: () -> Unit) {
 fun NecesitaRed(ruta: Ruta) = Column(Modifier.fillMaxSize().padding(16.dp)) { Vacio(Iconos.SinRed, "${ruta.nombre} necesita conexión", "Volverá sola cuando tengas internet. Mientras, puedes seguir en Studio, en tus extensiones y en las páginas que ya habías abierto.") }
 
 @Composable
-fun Mas(cuenta: Cuenta?, extensiones: List<Agregado>, abrir: (Agregado) -> Unit, ir: (Ruta) -> Unit) {
+fun Mas(cuenta: Cuenta?, creditos: Creditos?, extensiones: List<Agregado>, abrir: (Agregado) -> Unit, ir: (Ruta) -> Unit) {
     val c = LocalColores.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
         if (cuenta != null) Tarjeta(Modifier.fillMaxWidth(), luz = true, alPulsar = { ir(Ruta.AJUSTES) }) {
@@ -69,6 +70,7 @@ fun Mas(cuenta: Cuenta?, extensiones: List<Agregado>, abrir: (Agregado) -> Unit,
                 Icon(Iconos.Chevron, null, Modifier.size(20.dp), c.suave)
             }
         }
+        if (creditos != null) TarjetaCreditos(creditos) { ir(Ruta.PLANES) }
         val sitios = Ruta.entries.filter { it !in PRINCIPALES && (it != Ruta.ADMIN || cuenta?.admin == true) }.map { r -> Hueco(r.nombre, r.detalle, r.icono) { ir(r) } }
         // Las secciones de las extensiones van junto a la suya.
         val donde = sitios.indexOfFirst { it.nombre == Ruta.EXTENSIONES.nombre } + 1

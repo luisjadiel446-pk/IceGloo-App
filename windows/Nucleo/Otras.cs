@@ -224,6 +224,8 @@ public class Admin(IFuente f, CancellationToken vida) : Seccion(f, vida)
     public Apunte[] Registro { get; private set; } = [];
     public Envio[] Envios { get; private set; } = [];
     public Desarrollador[] Desarrolladores { get; private set; } = [];
+    /// <summary>Nombres de usuario con el plan Pro.</summary>
+    public HashSet<string> Pros { get; private set; } = [];
     public IReadOnlyDictionary<string, Perfil> Autores { get; private set; } = new Dictionary<string, Perfil>();
     public string Busca { get; set; } = "";
     protected override async Task<Action> Leer()
@@ -235,7 +237,7 @@ public class Admin(IFuente f, CancellationToken vida) : Seccion(f, vida)
             case PestanaAdmin.Extensiones:
                 var d = F.Desarrolladores(); var e = (await F.Envios()).Where(x => x.Status == "pendiente").ToArray(); var gente = await F.Personas(e.Select(x => x.OwnerId).Distinct()); var devs = await d;
                 poner = () => { Envios = e; Autores = gente; Desarrolladores = devs; }; break;
-            case PestanaAdmin.Cuentas: var c = await F.Cuentas(Busca); poner = () => Cuentas = c; break;
+            case PestanaAdmin.Cuentas: var pros = F.Pros(); var c = await F.Cuentas(Busca); var ps = await pros; poner = () => { Cuentas = c; Pros = [.. ps.Select(x => x.Username)]; }; break;
             case PestanaAdmin.Registro: var r = await F.Registro(false); poner = () => Registro = r; break;
             default: var a = await F.Articulos(cual == PestanaAdmin.Revision, Busca); poner = () => Articulos = a; break;
         }
@@ -261,5 +263,6 @@ public class Admin(IFuente f, CancellationToken vida) : Seccion(f, vida)
     public Task Codigo(Envio e, Action<Dictionary<string, string>> luego) => Hacer(async () => luego(await F.ArchivosEnvio(e.Id)));
     public Task Revisar(Envio e, bool bien, string motivo = "") => YLeer(() => F.RevisarEnvio(e.Id, bien, motivo), bien ? "Aprobada: ya se ve en la Store." : "Rechazada. Su autor verá el motivo.");
     public Task Desarrollador(string usuario, bool si) { var u = usuario.Trim().TrimStart('@'); return YLeer(() => F.PonerDesarrollador(u, si), si ? $"@{u} ya puede crear extensiones." : $"@{u} ya no puede publicar extensiones."); }
+    public Task Pro(string usuario, bool si) => YLeer(() => F.PonerPro(usuario, si), si ? $"@{usuario} ya tiene el plan Pro." : $"@{usuario} vuelve al plan Gratis.");
     public Task Exportar(Func<Apunte[], Task> luego) => Hacer(async () => await luego(await F.Registro(true)));
 }
